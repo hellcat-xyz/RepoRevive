@@ -2,24 +2,21 @@
 export function HeroTitle() {
   return (
     <>
-      <p className="mx-auto inline-flex animate-rise items-center gap-2 rounded-full border border-spirit-400/20 bg-spirit-500/5 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-spirit-300">
-        <span className="h-1.5 w-1.5 animate-flicker rounded-full bg-spirit-300" />
-        Node.js · npm · GitHub Actions
+      <p className="animate-rise font-mono text-xs uppercase tracking-[0.3em] text-pulse/80">
+        Necromancy for abandoned repositories
       </p>
       <h1
-        className="mt-6 animate-rise font-display text-5xl font-bold leading-[1.02] tracking-tight text-zinc-50 sm:text-7xl"
-        style={{ animationDelay: '0.1s' }}
+        className="mt-6 max-w-4xl animate-rise font-display text-6xl leading-[0.95] text-bone sm:text-7xl lg:text-8xl"
+        style={{ animationDelay: '0.08s' }}
       >
-        Bring dead code
-        <br />
-        <span className="text-glow text-ecto-400">back to life.</span>
+        Raise the dead repo.
       </h1>
       <p
-        className="mx-auto mt-6 max-w-xl animate-rise text-base leading-relaxed text-zinc-400 sm:text-lg"
-        style={{ animationDelay: '0.3s' }}
+        className="mt-6 max-w-xl animate-rise font-serif text-xl italic leading-relaxed text-ash"
+        style={{ animationDelay: '0.16s' }}
       >
-        Paste an abandoned GitHub repository. RepoRevive diagnoses why it no longer installs, builds, or
-        tests, repairs it inside a sandbox, and keeps only the fixes it can verify.
+        Paste the URL of a project that stopped working. RepoRevive finds out why it died, repairs it one
+        verified fix at a time, and hands back a patch you can apply today.
       </p>
     </>
   );

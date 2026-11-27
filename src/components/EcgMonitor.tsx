@@ -154,7 +154,7 @@ export function EcgMonitor({
         className="pointer-events-none absolute inset-0 opacity-[0.25]"
         style={{
           backgroundImage:
-            'linear-gradient(rgba(74,222,128,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(74,222,128,0.10) 1px, transparent 1px)',
+            'linear-gradient(rgba(109,255,168,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(109,255,168,0.10) 1px, transparent 1px)',
           backgroundSize: '22px 22px',
         }}
       />

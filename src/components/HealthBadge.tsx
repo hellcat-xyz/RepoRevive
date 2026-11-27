@@ -16,7 +16,7 @@ export function HealthBadge({ health, size = 'md' }: { health: Health; size?: 's
       initial={{ scale: 0.92 }}
       animate={{ scale: 1 }}
       transition={{ type: 'spring', stiffness: 400, damping: 18 }}
-      className={`relative inline-flex items-center gap-2 overflow-hidden rounded-full ring-1 transition-colors duration-500 ${m.bg} ${m.ring} ${m.text} ${
+      className={`relative inline-flex items-center gap-2 overflow-hidden rounded-sm ring-1 transition-colors duration-500 ${m.bg} ${m.ring} ${m.text} ${
         size === 'sm' ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
       } font-mono uppercase tracking-[0.14em]`}
     >

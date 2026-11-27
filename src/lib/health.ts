@@ -26,7 +26,7 @@ export const HEALTH_META: Record<
     text: 'text-amber-300',
     bg: 'bg-amber-500/10',
     ring: 'ring-amber-400/40',
-    stroke: '#fbbf24',
+    stroke: '#f0b44c',
   },
   PARTIALLY_REVIVED: {
     label: 'Partially Revived',
@@ -42,7 +42,7 @@ export const HEALTH_META: Record<
     text: 'text-ecto-300',
     bg: 'bg-ecto-500/10',
     ring: 'ring-ecto-400/50',
-    stroke: '#4ade80',
+    stroke: '#6dffa8',
   },
   UNRECOVERABLE: {
     label: 'Unrecoverable',

@@ -1,0 +1,10 @@
+{
+  "description": "Revive abandoned Node.js and npm GitHub projects by diagnosing failures, validating repairs with builds and tests, and delivering ready-to-use patches and reports.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

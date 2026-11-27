@@ -97,7 +97,7 @@ export function PublishOptions({ value, onChange, github, onDisconnect }: Props)
               type="checkbox"
               checked={value.allowFork}
               onChange={(e) => onChange({ ...value, allowFork: e.target.checked })}
-              className="mt-1 accent-[#4ade80]"
+              className="mt-1 accent-[#6dffa8]"
             />
             <span>
               Allow creating a fork if I cannot push to the repository
@@ -111,7 +111,7 @@ export function PublishOptions({ value, onChange, github, onDisconnect }: Props)
               type="checkbox"
               checked={value.allowPartial}
               onChange={(e) => onChange({ ...value, allowPartial: e.target.checked })}
-              className="mt-1 accent-[#4ade80]"
+              className="mt-1 accent-[#6dffa8]"
             />
             <span>
               Also publish a partial repair

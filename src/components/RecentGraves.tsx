@@ -37,7 +37,7 @@ export function RecentGraves() {
 
   if (error && !jobs)
     return (
-      <p className="text-center text-sm text-zinc-600">
+      <p className="text-center font-serif text-lg italic text-dust">
         The graveyard ledger is unavailable (is the database running?).
       </p>
     );
@@ -45,16 +45,20 @@ export function RecentGraves() {
     return (
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-40 animate-pulse rounded-t-[999px] rounded-b-xl bg-white/[0.03]" />
+          <div key={i} className="h-56 animate-pulse rounded-t-[999px] rounded-b-sm bg-white/[0.03]" />
         ))}
       </div>
     );
   }
   if (jobs.length === 0)
-    return <p className="text-center text-sm text-zinc-500">No graves disturbed yet. Be the first.</p>;
+    return (
+      <p className="text-center font-serif text-lg italic text-dust">
+        No graves disturbed yet. Be the first.
+      </p>
+    );
 
   return (
-    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 items-end gap-x-6 gap-y-10 lg:grid-cols-4">
       {jobs.map((j, i) => {
         const m = HEALTH_META[j.health];
         const alive = j.health === 'REVIVED' || j.health === 'PARTIALLY_REVIVED';
@@ -68,7 +72,7 @@ export function RecentGraves() {
           >
             <Link
               href={`/r/${j.id}`}
-              className="group relative block h-full rounded-b-xl rounded-t-[999px] border border-white/[0.06] bg-gradient-to-b from-crypt-700/70 to-crypt-900/90 px-4 pb-4 pt-10 text-center transition-all duration-300 hover:-translate-y-1 hover:border-white/15"
+              className="stone group relative flex h-60 flex-col items-center rounded-b-sm rounded-t-[999px] px-4 pb-5 pt-12 text-center transition duration-500 hover:-translate-y-1.5"
             >
               {alive && (
                 <span
@@ -76,15 +80,15 @@ export function RecentGraves() {
                   style={{ background: m.stroke }}
                 />
               )}
-              <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
-                R.I.P.
+              <span className="engraved block font-display text-xs tracking-[0.35em] text-dust">R.I.P.</span>
+              <span className="mt-3 block max-w-full truncate font-mono text-[11px] text-dust">
+                {j.owner}
               </span>
-              <span className="mt-2 block truncate font-display text-sm text-zinc-500">{j.owner}</span>
-              <span className="block truncate font-display text-base font-semibold text-zinc-100">
+              <span className="engraved mt-1 block max-w-full truncate font-display text-xl leading-tight text-bone/90">
                 {j.name}
               </span>
               <span
-                className={`mt-3 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${m.text}`}
+                className={`mt-auto inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${m.text}`}
               >
                 <span
                   className="h-1.5 w-1.5 rounded-full"
@@ -92,7 +96,7 @@ export function RecentGraves() {
                 />
                 {m.label}
               </span>
-              <span className="mt-1 block font-mono text-[10px] text-zinc-600">{timeAgo(j.createdAt)}</span>
+              <span className="mt-1 block font-serif text-sm italic text-ash/80">{timeAgo(j.createdAt)}</span>
             </Link>
           </motion.li>
         );

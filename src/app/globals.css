@@ -2,22 +2,36 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display: var(--font-fell-sc), Georgia, serif;
+  --font-serif: var(--font-fell), Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-crypt-950: #07080a;
-  --color-crypt-900: #0c0e12;
-  --color-crypt-850: #101318;
-  --color-crypt-800: #14171c;
-  --color-crypt-700: #1c2028;
-  --color-crypt-600: #272c36;
-  --color-crypt-500: #3a404c;
+  --color-crypt-950: #050706;
+  --color-crypt-900: #0a0e0d;
+  --color-crypt-850: #0d1311;
+  --color-crypt-800: #101614;
+  --color-crypt-700: #1a2421;
+  --color-crypt-600: #26332f;
+  --color-crypt-500: #3a4a44;
 
-  --color-ecto-200: #c8fcd6;
-  --color-ecto-300: #8cf5ac;
-  --color-ecto-400: #4ade80;
-  --color-ecto-500: #22c55e;
-  --color-ecto-600: #16a34a;
+  /* Design-system tokens (Figma "Spooky Repo Revival UI") */
+  --color-crypt: #050706;
+  --color-vault: #0a0e0d;
+  --color-slab: #101614;
+  --color-moss: #1a2421;
+  --color-lichen: #26332f;
+  --color-bone: #e9e4d4;
+  --color-ash: #9aa29b;
+  --color-dust: #6f7872;
+  --color-pulse: #6dffa8;
+  --color-ember: #ff5b4f;
+  --color-candle: #f0b44c;
+
+  --color-ecto-200: #c8ffe0;
+  --color-ecto-300: #9dffc6;
+  --color-ecto-400: #6dffa8;
+  --color-ecto-500: #3fdc82;
+  --color-ecto-600: #2bb866;
   --color-ecto-900: #0b3d20;
 
   --color-spirit-200: #ddd6fe;
@@ -94,10 +108,11 @@
 @layer base {
   html {
     color-scheme: dark;
+    font-synthesis-weight: none;
     background: var(--color-crypt-950);
   }
   body {
-    @apply bg-crypt-950 font-sans text-zinc-200 antialiased;
+    @apply bg-crypt-950 font-sans text-bone antialiased;
     min-height: 100dvh;
   }
   ::selection {
@@ -116,10 +131,39 @@
 
 @layer components {
   .panel {
-    @apply rounded-2xl border border-white/[0.06] bg-crypt-850/80 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset,0_20px_50px_-20px_rgba(0,0,0,0.6)] backdrop-blur-sm;
+    @apply rounded-md border border-moss bg-vault/90 shadow-[0_30px_60px_-40px_rgba(0,0,0,0.9)] backdrop-blur-sm;
   }
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-500;
+    @apply font-mono text-[11px] uppercase tracking-[0.28em] text-dust;
+  }
+  /* Weathered stone surface for tombstones */
+  .stone {
+    background:
+      radial-gradient(120% 80% at 30% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+      radial-gradient(60% 40% at 80% 90%, rgb(109 255 168 / 0.04), transparent 70%),
+      linear-gradient(180deg, #1d2522, #121816);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 -20px 40px rgb(0 0 0 / 0.35),
+      0 30px 60px -30px rgb(0 0 0 / 0.9);
+  }
+  .engraved {
+    text-shadow:
+      0 1px 0 rgb(255 255 255 / 0.06),
+      0 -1px 0 rgb(0 0 0 / 0.8);
+  }
+  /* Monitor grid behind heartbeat traces */
+  .ecg-grid {
+    background-image:
+      linear-gradient(rgb(109 255 168 / 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(109 255 168 / 0.06) 1px, transparent 1px),
+      linear-gradient(rgb(109 255 168 / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(109 255 168 / 0.025) 1px, transparent 1px);
+    background-size:
+      40px 40px,
+      40px 40px,
+      8px 8px,
+      8px 8px;
   }
   .text-glow {
     text-shadow:

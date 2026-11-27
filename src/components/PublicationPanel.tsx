@@ -124,7 +124,7 @@ export function PublicationPanel({ jobId, tick, finished, hasChanges }: Props) {
                   type="checkbox"
                   checked={allowFork}
                   onChange={(e) => setAllowFork(e.target.checked)}
-                  className="mt-1 accent-[#4ade80]"
+                  className="mt-1 accent-[#6dffa8]"
                 />
                 <span>
                   If I cannot push to this repository, create a fork and open the pull request from it.
@@ -157,7 +157,7 @@ export function PublicationPanel({ jobId, tick, finished, hasChanges }: Props) {
                 href={p.prUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display font-semibold text-crypt-950 shadow-[0_0_30px_-5px_rgba(74,222,128,0.6)] hover:bg-ecto-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-spirit-400"
+                className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display font-semibold text-crypt-950 shadow-[0_0_30px_-5px_rgba(109,255,168,0.6)] hover:bg-ecto-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-spirit-400"
               >
                 View Pull Request #{p.prNumber}
                 <span aria-hidden="true">↗</span>

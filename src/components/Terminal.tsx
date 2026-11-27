@@ -12,10 +12,10 @@ export interface TerminalLine {
 
 const LEVEL_CLASS: Record<string, string> = {
   debug: 'text-zinc-500',
-  info: 'text-zinc-300',
-  warn: 'text-amber-300',
-  error: 'text-rose-300',
-  success: 'text-ecto-300',
+  info: 'text-bone/90',
+  warn: 'text-candle',
+  error: 'text-ember',
+  success: 'text-pulse',
 };
 
 const SOURCE_CLASS: Record<string, string> = {
@@ -54,11 +54,11 @@ export function Terminal({ lines, live }: { lines: TerminalLine[]; live: boolean
 
   return (
     <div className="panel flex h-full min-h-[320px] flex-col overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-moss px-4 py-2.5">
         <div className="flex items-center gap-3">
           <div className="flex gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400/70" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-300/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-ember/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-candle/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-ecto-400/70" />
           </div>
           <span className="font-mono text-xs text-zinc-500">sandbox://autopsy.log</span>
@@ -97,7 +97,7 @@ export function Terminal({ lines, live }: { lines: TerminalLine[]; live: boolean
         role="log"
         aria-live="off"
         aria-label="Execution log"
-        className="flex-1 overflow-y-auto overflow-x-hidden bg-crypt-950/60 px-4 py-3 font-mono text-[12.5px] leading-[1.6]"
+        className="flex-1 overflow-y-auto overflow-x-hidden bg-crypt px-4 py-3 font-mono text-[12.5px] leading-[1.6]"
       >
         {visible.length === 0 && <p className="text-zinc-600">Waiting for the sandbox to wake up…</p>}
         {lines.length > visible.length && verbose && (

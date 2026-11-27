@@ -1,0 +1,127 @@
+@import url("https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-display: "IM Fell English SC", Georgia, serif;
+  --font-serif: "IM Fell English", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-crypt: #050706;
+  --color-vault: #0a0e0d;
+  --color-slab: #101614;
+  --color-moss: #1a2421;
+  --color-lichen: #26332f;
+  --color-bone: #e9e4d4;
+  --color-ash: #9aa29b;
+  --color-dust: #5f6862;
+  --color-pulse: #6dffa8;
+  --color-ember: #ff5b4f;
+  --color-candle: #f0b44c;
+
+  --animate-drift: drift 60s linear infinite;
+  --animate-drift-slow: drift 110s linear infinite reverse;
+  --animate-flicker: flicker 5s ease-in-out infinite;
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes drift {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    45% {
+      opacity: 0.86;
+    }
+    50% {
+      opacity: 0.6;
+    }
+    55% {
+      opacity: 0.92;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-crypt);
+    color: var(--color-bone);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: rgb(109 255 168 / 0.25);
+    color: var(--color-bone);
+  }
+}
+
+@layer components {
+  /* Monitor grid behind the heartbeat trace */
+  .ecg-grid {
+    background-image:
+      linear-gradient(rgb(109 255 168 / 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(109 255 168 / 0.06) 1px, transparent 1px),
+      linear-gradient(rgb(109 255 168 / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(109 255 168 / 0.025) 1px, transparent 1px);
+    background-size:
+      40px 40px,
+      40px 40px,
+      8px 8px,
+      8px 8px;
+  }
+  /* Weathered stone surface for tombstones */
+  .stone {
+    background:
+      radial-gradient(120% 80% at 30% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+      radial-gradient(60% 40% at 80% 90%, rgb(109 255 168 / 0.04), transparent 70%),
+      linear-gradient(180deg, #1d2522, #121816);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 -20px 40px rgb(0 0 0 / 0.35),
+      0 30px 60px -30px rgb(0 0 0 / 0.9);
+  }
+  .engraved {
+    text-shadow:
+      0 1px 0 rgb(255 255 255 / 0.06),
+      0 -1px 0 rgb(0 0 0 / 0.8);
+  }
+  .mist {
+    background:
+      radial-gradient(40% 60% at 20% 60%, rgb(200 215 205 / 0.08), transparent 70%),
+      radial-gradient(35% 50% at 55% 70%, rgb(200 215 205 / 0.06), transparent 70%),
+      radial-gradient(30% 50% at 85% 55%, rgb(200 215 205 / 0.07), transparent 70%);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-lichen) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

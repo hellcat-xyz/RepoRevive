@@ -45,7 +45,7 @@ export function Celebration({ show, partial = false }: { show: boolean; partial?
             sparks.map((s, i) => (
               <motion.span
                 key={i}
-                className="absolute h-1.5 w-1.5 rounded-full bg-ecto-300 shadow-[0_0_12px_4px_rgba(74,222,128,0.7)]"
+                className="absolute h-1.5 w-1.5 rounded-full bg-ecto-300 shadow-[0_0_12px_4px_rgba(109,255,168,0.7)]"
                 initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
                 animate={{ x: s.x, y: s.y, opacity: 0, scale: 0.4 }}
                 transition={{ duration: s.d + 0.4, ease: 'easeOut' }}

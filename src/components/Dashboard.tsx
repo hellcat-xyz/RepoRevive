@@ -129,7 +129,7 @@ export function Dashboard({
             <a
               href={`/api/resurrections/${id}/patch`}
               download={patchName}
-              className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display text-sm font-semibold text-crypt-950 shadow-[0_0_24px_-6px_rgba(74,222,128,0.8)] transition-colors hover:bg-ecto-300"
+              className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display text-sm font-semibold text-crypt-950 shadow-[0_0_24px_-6px_rgba(109,255,168,0.8)] transition-colors hover:bg-ecto-300"
             >
               ⬇ Download verified .patch
             </a>

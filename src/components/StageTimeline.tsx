@@ -22,13 +22,13 @@ export function StageTimeline({
         const broken = failed && i === currentIdx;
         return (
           <li key={s.id} className="min-w-0" aria-current={active ? 'step' : undefined}>
-            <div className="relative h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-moss">
               <motion.div
                 className={`absolute inset-y-0 left-0 rounded-full ${broken ? 'bg-rose-400' : 'bg-ecto-400'}`}
                 initial={false}
                 animate={{ width: done || broken ? '100%' : active ? '55%' : '0%' }}
                 transition={{ duration: 0.5, ease: 'easeOut' }}
-                style={{ boxShadow: done || active ? '0 0 10px rgba(74,222,128,0.6)' : undefined }}
+                style={{ boxShadow: done || active ? '0 0 10px rgba(109,255,168,0.6)' : undefined }}
               />
               {active && <div className="absolute inset-0 animate-pulse bg-ecto-400/20" />}
             </div>

@@ -26,7 +26,7 @@ export function ResurrectionView({ id }: { id: string }) {
   if (r.error) {
     return (
       <div className="mx-auto max-w-xl px-4 pt-40 text-center">
-        <p className="font-display text-2xl text-zinc-200">This grave is empty.</p>
+        <p className="font-display text-3xl text-bone">This grave is empty.</p>
         <p className="mt-2 text-zinc-500">{r.error}</p>
         <Link href="/" className="mt-6 inline-block text-ecto-300 hover:underline">
           ← Back to the graveyard
@@ -62,7 +62,7 @@ export function ResurrectionView({ id }: { id: string }) {
         >
           <div className="min-w-0">
             <p className="eyebrow">Resurrection #{id.slice(-8)}</p>
-            <h1 className="mt-1 truncate font-display text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
+            <h1 className="mt-1 truncate font-display text-4xl text-bone sm:text-5xl">
               {snap ? (
                 <a
                   href={snap.repoUrl}
@@ -70,14 +70,14 @@ export function ResurrectionView({ id }: { id: string }) {
                   rel="noopener noreferrer"
                   className="hover:text-ecto-200"
                 >
-                  <span className="text-zinc-500">{snap.owner}/</span>
+                  <span className="text-dust">{snap.owner}/</span>
                   {snap.name}
                 </a>
               ) : (
                 <span className="inline-block h-9 w-64 animate-pulse rounded bg-white/5" />
               )}
             </h1>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-zinc-500">
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-dust">
               {snap?.commitSha && <span>commit {snap.commitSha.slice(0, 10)}</span>}
               {snap?.commitDate && <span>last breath {new Date(snap.commitDate).toLocaleDateString()}</span>}
               {snap?.runtime && <span>runtime {snap.runtime}</span>}
@@ -93,7 +93,7 @@ export function ResurrectionView({ id }: { id: string }) {
                   setCancelling(true);
                   await r.cancel();
                 }}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:border-rose-400/40 hover:text-rose-300 disabled:opacity-50"
+                className="rounded-sm border border-lichen px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-ash transition-colors hover:border-ember/50 hover:text-ember disabled:opacity-50"
               >
                 {cancelling ? 'Cancelling…' : 'Cancel'}
               </button>
@@ -106,8 +106,9 @@ export function ResurrectionView({ id }: { id: string }) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="panel mt-6 p-4 sm:p-5"
+          className="panel relative isolate mt-6 overflow-hidden p-4 sm:p-5"
         >
+          <div className="ecg-grid pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
           <EcgMonitor heartbeat={r.heartbeat} health={r.health} className="h-36 sm:h-44" />
           <div className="mt-5">
             <StageTimeline current={r.stage} finished={r.finished} failed={failed} />
@@ -148,7 +149,7 @@ export function ResurrectionView({ id }: { id: string }) {
               <h2 id="attempts-title" className="font-display text-base font-semibold text-zinc-100">
                 Repair attempts
               </h2>
-              <span className="font-mono text-xs text-zinc-500">{r.attempts.length}</span>
+              <span className="font-mono text-xs text-dust">{r.attempts.length}</span>
             </div>
             <div className="mb-3 flex flex-wrap gap-1.5">
               {(['VERIFIED', 'VERIFIED_STATIC', 'REVERTED', 'SUGGESTED'] as const).map((s) => (
