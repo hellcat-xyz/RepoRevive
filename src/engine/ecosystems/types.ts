@@ -12,6 +12,7 @@ import type {
   VerificationResult,
 } from '../core/types';
 import type { Workspace } from '../core/workspace';
+import type { AgentRunRecord } from '../intel/types';
 
 export interface DependencyInfo {
   name: string;
@@ -89,6 +90,18 @@ export interface StrategyContext {
   llmMaxPerIssue?: number;
   current: VerificationResult;
   log: (message: string) => void;
+  /** Repository intelligence for the developer agent (absent when deep analysis is off). */
+  intel?: StrategyIntel;
+  /** Records an agent run (developer/reviewer) so the UI and report show real activity. */
+  agent?: (run: Omit<AgentRunRecord, 'seq'>) => void;
+}
+
+export interface StrategyIntel {
+  summary: string;
+  /** Files that import `path` or that `path` imports, with the relation. */
+  neighbours(path: string): { path: string; relation: string }[];
+  /** Open findings for a file (redacted one-liners). */
+  findingsFor(path: string): string[];
 }
 
 export interface FixStrategy {

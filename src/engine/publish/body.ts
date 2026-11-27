@@ -125,6 +125,45 @@ export function buildPrBody(i: PrBodyInput): string {
     for (const x of r.remainingIssues.slice(0, 10)) L.push(`- ${x.title} (${x.step})`);
     L.push('');
   }
+  if (r.intel) {
+    const s = r.intel.summary;
+    const c = r.intel.coverage;
+    L.push(
+      '## Repository analysis',
+      '',
+      `- Languages: ${
+        s.languages
+          .slice(0, 6)
+          .map((l) => `${l.language} (${l.files} files)`)
+          .join(', ') || 'none detected'
+      }`,
+      `- Packages: ${s.packages}${s.monorepoTools.length ? ` (${s.monorepoTools.map((m) => m.name).join(', ')})` : ''}`,
+      `- Source files analysed: ${c.sourceFilesAnalyzed}/${c.sourceFiles} (${c.percent}%). Vulnerability check: ${c.vulnerabilityCheck}.`,
+    );
+    if (c.notExecuted.length) L.push(`- Detected but not executed: ${c.notExecuted.join(', ')}`);
+    const fixed = r.intel.findings.filter((f) => f.status === 'fixed');
+    const open = r.intel.findings.filter((f) => f.status !== 'fixed' && f.severity !== 'info');
+    if (fixed.length) {
+      L.push('', '### Findings addressed by this pull request', '');
+      for (const f of fixed.slice(0, 15)) L.push(`- [${f.severity}] ${f.title}`);
+    }
+    const security = r.intel.findings.filter(
+      (f) =>
+        f.status !== 'fixed' &&
+        (f.category === 'security' || f.category === 'secret' || f.category === 'dependency'),
+    );
+    if (security.length) {
+      L.push('', '### Security findings left for review', '');
+      for (const f of security.slice(0, 15))
+        L.push(`- [${f.severity}, confidence ${f.confidence}] ${f.title}. ${f.suggestedRepair}`);
+    }
+    const other = open.filter((f) => !security.includes(f));
+    if (other.length) {
+      L.push('', '### Other open findings', '');
+      for (const f of other.slice(0, 10)) L.push(`- [${f.severity}, confidence ${f.confidence}] ${f.title}`);
+    }
+    L.push('');
+  }
   if (r.warnings.length) {
     L.push('## Warnings', '');
     for (const w of r.warnings.slice(0, 8)) L.push(`- ${w}`);

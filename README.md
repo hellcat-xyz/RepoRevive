@@ -18,7 +18,7 @@ If you explicitly choose to, it also opens a **draft pull request** with exactly
 
 Static sites are a fallback: any repository with a manifest is treated as that ecosystem. Fixes are labelled **verified (static)**, never verified (runtime), because nothing is executed. Only references whose target exists in another letter case are rewritten; missing files are never invented.
 
-Gradle is **not** supported yet and is not detected. Detection is scored (confidence 0..1); if two ecosystems score
+Gradle, .NET (NuGet) and Bun projects are **detected and analysed** by the repository intelligence stage (inventory, imports, security rules, vulnerabilities where lockfile versions exist) but **not executed**: there is no install/build/test adapter for them yet, and the report lists them under "detected but not executed". Detection is scored (confidence 0..1); if two ecosystems score
 close together the job reports the ambiguity and uses the higher-ranked one.
 
 ### Multi-project repositories (MERN and monorepos)
@@ -46,6 +46,52 @@ only in manifests. It is the last strategy tried, after every deterministic one.
   removed or no-op scripts, new `child_process`/`eval`, lockfiles, workflows, and credential files.
 - Kept AI fixes appear in the pull request under "AI-assisted changes" and must be reviewed like any contribution.
 - The default `gpt-4o-mini` is cheap but limited. For real source repairs use a stronger model through `LLM_MODEL`.
+
+## Repository intelligence (RepoRevive 2.0)
+
+Before anything runs, RepoRevive analyses the whole repository (read-only, on the host, through the same `Workspace`
+guard that refuses symlinks and `..`; repository code is never executed outside the sandbox).
+
+- **Inventory**: every file is classified (source, test, manifest, lockfile, CI, Dockerfile, env, docs, config,
+  generated, binary). The root `.gitignore` is respected; dependency, build and cache folders are skipped. Package
+  managers and monorepo tools (npm/pnpm/Yarn/Bun workspaces, Turborepo, Nx, Lerna, Cargo and Go workspaces, Maven
+  modules, Gradle multi-project) and frameworks are detected with the file that proves them.
+- **Architecture map**: imports are extracted with the TypeScript scanner for JS/TS (comments and strings ignored) and
+  with comment-aware scanners for Python, Go, Rust and Java/Kotlin, then resolved to files (tsconfig `paths`, Python
+  packages, Go module paths, Rust module tree). The report shows modules and their dependencies, circular imports,
+  entry points, most-imported files, test-to-source links, cross-package edges, HTTP routes (Next.js, Express-style,
+  Flask, FastAPI, Go, Spring, ASP.NET) and data models (Prisma, SQLAlchemy, Django, TypeORM, Mongoose, Sequelize, JPA).
+- **Findings**, each with severity, confidence, file/line, redacted evidence, root cause, reproduction, suggested repair
+  and whether an automatic repair is safe:
+  - relative imports that resolve to no file (checked case-exactly; gitignored/generated targets are not reported);
+  - secrets (known token formats, private keys, high-entropy credential assignments, committed `.env` files). Values
+    are never stored, logged, sent to the AI or shown; sandbox logs and AI context go through the same redactor;
+  - security patterns (shell commands or SQL built from strings, eval, unsafe deserialization/YAML, disabled TLS
+    verification, request input reaching file paths, JWT `alg: none`) at medium confidence, never auto-edited;
+  - vulnerable dependencies from exact lockfile versions, checked against [OSV](https://osv.dev) (`VULN_DB=osv`);
+  - Dockerfile base images that are unpinned, `latest` or end-of-life, and env variables read in code but missing
+    from a committed `.env.example`;
+  - narrow bug patterns (async callbacks in `forEach`, Python mutable default arguments and bare `except:`).
+- **Coverage** is reported, never assumed: files seen, source files analysed, what was not analysed and why
+  (limits, size, binary), languages that are only inventoried, ecosystems that were detected but not executed, and
+  whether the vulnerability check ran (`checked`, `failed`, `disabled`, `no-lockfile-versions`).
+- **Repair plan**: a deterministic planner orders baseline issues and findings (install → build → test, then
+  severity; security upgrades last), groups by root cause, and marks each item `automatic`, `human review` or
+  `informational`. Security, secrets and authentication code are always human review.
+- **Agents**: every step is recorded as an agent run and shown live: intelligence, bug hunter and planner
+  (deterministic rules), developer and reviewer (AI model, only when `LLM_API_KEY` is set) and verifier (sandbox).
+  The reviewer is a separate model call that sees the generated diff, not the developer's claims as proof; a
+  rejection, an invalid answer or an unavailable reviewer drops the proposal. The sandbox still decides.
+- **Job options**: _Deep analysis_ (default on; off = inventory only) and _Automatic repair_ (default on; off = analyse
+  and record the baseline, change nothing).
+- **Budgets**: `LLM_MAX_REQUESTS`, `LLM_MAX_TOKENS`, `MAX_FILES_MODIFIED`, `MAX_PATCH_KB`, `ANALYSIS_*`. When one is
+  reached the report says so under "Limit reached".
+
+Vulnerable direct dependencies are upgraded automatically only within the installed major version, to the smallest
+release that fixes every known advisory and exists in the registry (npm, and pinned `requirements*.txt` entries for
+Python). The change is verified like any other fix and kept only if the advisory is gone and nothing regressed.
+Major upgrades, transitive dependencies and other lockfile formats stay suggestions.
+
 ### What gets repaired (deterministic strategies, tried before any AI edit)
 
 | Ecosystem | Strategies                                                                                                                                                                                                                                                                   |
@@ -55,7 +101,8 @@ only in manifests. It is the last strategy tried, after every deterministic one.
 | Rust      | missing/yanked crates re-pinned (crates.io), toolchain pin (`rust-toolchain.toml`) for rustc/edition mismatches, `Cargo.lock` regeneration, nonexistent features removed, missing crates added                                                                               |
 | Go        | `go mod tidy` for stale `go.sum`/missing modules, unavailable module versions re-pinned (Go proxy), `.go-version` toolchain pin. Checksum mismatches are never auto-fixed                                                                                                    |
 | Java      | blocked `http://` repositories upgraded to https, unavailable artifact versions re-pinned (Maven Central), JDK pin (`.java-version`)                                                                                                                                         |
-| All       | optional AI source repair (any ecosystem): schema-validated search/replace edits, verified like every other fix                                                                                                                                                              |
+| Security  | vulnerable direct npm dependencies and pinned Python requirements upgraded within the same major version (OSV advisories), verified like every other fix                                                                                                                     |
+| All       | optional AI source repair (any ecosystem): schema-validated search/replace or whole-file edits, reviewed by a separate AI reviewer, verified like every other fix                                                                                                            |
 
 Nothing here is guaranteed to fix a given repository; each fix is kept only if verification supports it.
 
@@ -82,6 +129,11 @@ npm run worker                  # in a second terminal: the sandbox worker (need
 
 The first resurrection of each ecosystem pulls its runtime image, which takes a few minutes once.
 
+Upgrading an existing checkout to RepoRevive 2.0: stop the web server and the worker first (on Windows a running
+process locks Prisma's query engine), then run `npx prisma generate` and `npm run db:deploy`. The migration
+`20261210000000_repository_intelligence` only adds tables and columns; existing jobs keep working and simply have no
+repository analysis. Interrupted jobs are now restarted once from a fresh clone (`retryCount`) before they fail.
+
 ### Optional: GitHub pull requests
 
 Patch download works with no GitHub configuration. To enable pull requests, create a **GitHub App**
@@ -107,15 +159,15 @@ No Docker for PostgreSQL? `npx prisma dev` starts a local PGlite-backed Postgres
 
 ## How a resurrection works
 
-| Stage    | What happens                                                       | Observable outcome            |
-| -------- | ------------------------------------------------------------------ | ----------------------------- |
-| Exhume   | `git clone --depth 1` inside a container                           | commit SHA and date           |
-| Examine  | manifest, lockfiles, Node declarations, scripts, tests, workflows  | analysis + warnings           |
-| Baseline | install → build → test on the untouched code                       | baseline results, heartbeat   |
-| Diagnose | logs classified into issues with stable fingerprints               | issue list                    |
-| Repair   | one fix at a time, least invasive first; verify; keep or roll back | attempts: verified / reverted |
-| Verify   | CI modernization (static), then a clean reinstall and final run    | final results                 |
-| Report   | report (JSON/Markdown) and patch of accepted fixes only            | downloads                     |
+| Stage    | What happens                                                                                                              | Observable outcome                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Exhume   | `git clone --depth 1` inside a container                                                                                  | commit SHA and date                    |
+| Examine  | repository inventory, architecture map, findings (secrets, security, OSV), then per-project manifests, lockfiles, scripts | intelligence panel, findings, analysis |
+| Baseline | install → build → test on the untouched code                                                                              | baseline results, heartbeat            |
+| Diagnose | logs classified into issues with stable fingerprints; repair plan                                                         | issue list, repair plan                |
+| Repair   | one fix at a time, least invasive first; verify; keep or roll back                                                        | attempts: verified / reverted          |
+| Verify   | CI modernization (static), then a clean reinstall and final run                                                           | final results                          |
+| Report   | report (JSON/Markdown) and patch of accepted fixes only                                                                   | downloads                              |
 
 Fix acceptance (`src/engine/core/verification.ts`): a fix is kept only if no previously passing step
 regresses **and** either a failing step now passes or the targeted issue disappears without the failure
@@ -158,6 +210,14 @@ strategy can safely fix an issue, the repair stage says which strategies were co
   TypeScript. Host file access rejects symlinks, absolute paths, and traversal.
 - Secrets (`DATABASE_URL`, `GITHUB_TOKEN`, `LLM_API_KEY`) are never passed to sandboxes. Sandbox env is an
   allow-list. AI output is schema-validated, path-restricted, and verified in the sandbox.
+- Repository analysis reads files on the host only through `Workspace` (no symlinks, no `..`, size caps, `.git`
+  never read) and never executes anything. Secret values found in files or printed by sandboxed commands are
+  redacted before they reach logs, events, the database, the report, the AI model or a pull request.
+- Host-side network: read-only GitHub API and package registry lookups, OSV queries (ecosystem, package name and
+  version only; `VULN_DB=off` disables them), the optional LLM API, and the authorised publication calls.
+- AI output is untrusted: schema-validated, path-restricted, integrity-checked (no removed tests or assertions, no
+  skips, no new process execution), reviewed by a separate AI call, and verified in the sandbox. Authentication and
+  authorization code is never edited automatically.
 - The worker needs Docker access, which is root-equivalent on Linux. Run it on a dedicated host or VM.
 
 ## Publishing pull requests
@@ -183,6 +243,7 @@ opt-in), at least one publishable file, and the job owner. Workflow files, binar
 src/app          Next.js pages + API routes (REST, SSE, downloads)
 src/components   UI (graveyard scene, ECG monitor, terminal, dashboard)
 src/engine       framework-free pipeline: core/ (state machine, workspace, patch, verification, image allow-list, coverage),
+                 intel/ (inventory, imports, architecture graph, secrets, rules, lockfiles, OSV, planner),
                  ecosystems/{npm,python,rust,go,maven}, publish/ (policy, state machine, publisher, GitHub REST), ci/, llm/, report
 src/sandbox      DockerSandbox
 src/server       config, Prisma, job queue (SKIP LOCKED), DB event sink, GitHub OAuth/crypto/sessions, publications, rate limit
@@ -213,12 +274,24 @@ failure scenarios.
 - _Base branch moved_: the repository changed during the run; start a new resurrection on the new commit.
 - _Publication blocked, not retryable_: the cause is shown on the job page; the patch and report remain downloadable.
 - Worker log lines starting with `[publish]` show publication outcomes.
+- _Vulnerability check: failed_: `api.osv.dev` could not be reached from the worker. Dependencies were **not** checked;
+  nothing is reported as safe. Set `VULN_DB=off` to skip the lookup explicitly.
+- _Inventory incomplete / coverage below 100%_: a limit was hit (`ANALYSIS_MAX_FILES`, `ANALYSIS_MAX_FILE_KB`,
+  `ANALYSIS_MAX_TOTAL_MB`, `ANALYSIS_TIMEOUT_SECONDS`). Broken-import findings are suppressed when the listing is
+  incomplete.
+- `EPERM ... query_engine-windows.dll.node` during `prisma generate`: a web or worker process still holds the engine;
+  stop them and run it again.
+- `column ... does not exist` after upgrading: the 2.0 migration was not applied; run `npm run db:deploy`.
 
 ## Limitations
 
 - Public GitHub repositories only. Projects in sub-folders are verified separately (see Multi-project repositories); package-manager workspaces count as one project.
 - Python/Rust/Go/Maven/pnpm/Yarn support was verified with scripted-sandbox tests and unit tests; the real-container tests (`npm run test:docker`) and live PR test are opt-in and were not executed in the environment this was written in.
-- Maven offline test runs can fail when Surefire providers were not pre-fetched; Gradle is unsupported.
+- Maven offline test runs can fail when Surefire providers were not pre-fetched. Gradle, .NET and Bun projects are analysed but not executed.
+- Static rules are pattern based (narrow shapes, stated confidence), not data-flow analysis; absence of findings is not proof of safety.
+- Import resolution covers JS/TS, Python, Go, Rust and Java/Kotlin. C#, Ruby, PHP and others are inventoried and scanned for secrets only.
+- Automatic security fixes are limited to same-major upgrades of direct npm dependencies and pinned `requirements*.txt` entries; security findings in code are reported, not rewritten.
+- The AI reviewer and developer are only as good as the configured model; neither counts as verification.
 - Rust/Python projects needing system libraries (OpenSSL headers, libpq) cannot be fixed: images are not customised.
 - Fork publication depends on the GitHub App's permissions and installation (see above) and should be confirmed with the live test.
 - Yarn Berry/pnpm install use tools fetched into the job cache at install time.

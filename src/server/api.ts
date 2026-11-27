@@ -1,8 +1,15 @@
-import type { RepairAttempt, Resurrection } from '@prisma/client';
+import type {
+  AgentRun,
+  Finding as FindingRow,
+  RepairAttempt,
+  RepositoryIntel as IntelRow,
+  Resurrection,
+} from '@prisma/client';
 import { NextResponse } from 'next/server';
 import type { AttemptRecord } from '@/engine/core/types';
 import type { ResurrectionReport } from '@/engine/report';
-import type { JobSnapshot, JobSummary } from '@/lib/types';
+import type { AgentRunRecord, Finding } from '@/engine/intel/types';
+import type { JobIntelView, JobSnapshot, JobSummary } from '@/lib/types';
 import { JOB_ID_RE } from '@/lib/types';
 
 export function jsonError(status: number, code: string, message: string, headers?: Record<string, string>) {
@@ -37,8 +44,83 @@ export function toAttempt(a: RepairAttempt): AttemptRecord {
   };
 }
 
+/** Relations loaded for a snapshot; bounded so huge jobs stay cheap to render. */
+export const SNAPSHOT_INCLUDE = {
+  attempts: true,
+  intel: true,
+  findings: { take: 500 },
+  agentRuns: { orderBy: { seq: 'asc' as const }, take: 1000 },
+};
+
+const SEV: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+
+export function toFinding(f: FindingRow): Finding {
+  return {
+    fingerprint: f.fingerprint,
+    rule: f.rule,
+    category: f.category as Finding['category'],
+    severity: f.severity as Finding['severity'],
+    confidence: f.confidence as Finding['confidence'],
+    title: f.title,
+    ...(f.project !== null ? { project: f.project } : {}),
+    ...(f.package !== null ? { package: f.package } : {}),
+    ...(f.file !== null ? { file: f.file } : {}),
+    ...(f.line !== null ? { line: f.line } : {}),
+    evidence: f.evidence,
+    rootCause: f.rootCause,
+    ...(f.reproduction !== null ? { reproduction: f.reproduction } : {}),
+    suggestedRepair: f.suggestedRepair,
+    autoRepairSafe: f.autoRepairSafe,
+    source: f.source as Finding['source'],
+    status: f.status as Finding['status'],
+    references: f.references,
+  };
+}
+
+export function toAgentRun(a: AgentRun): AgentRunRecord {
+  return {
+    seq: a.seq,
+    role: a.role as AgentRunRecord['role'],
+    kind: a.kind as AgentRunRecord['kind'],
+    status: a.status as AgentRunRecord['status'],
+    summary: a.summary,
+    ...(a.model ? { model: a.model } : {}),
+    ...(a.fingerprint ? { fingerprint: a.fingerprint } : {}),
+    ...(a.promptTokens !== null ? { promptTokens: a.promptTokens } : {}),
+    ...(a.completionTokens !== null ? { completionTokens: a.completionTokens } : {}),
+    durationMs: a.durationMs,
+  };
+}
+
+export function toIntelView(
+  intel: IntelRow | null | undefined,
+  findings: FindingRow[] = [],
+  agents: AgentRun[] = [],
+): JobIntelView | null {
+  if (!intel && agents.length === 0) return null;
+  return {
+    summary: (intel?.summary ?? null) as unknown as JobIntelView['summary'],
+    coverage: (intel?.coverage ?? null) as unknown as JobIntelView['coverage'],
+    inventory: (intel?.inventory ?? null) as unknown as JobIntelView['inventory'],
+    architecture: (intel?.architecture ?? null) as unknown as JobIntelView['architecture'],
+    plan: (intel?.plan ?? null) as unknown as JobIntelView['plan'],
+    findings: findings
+      .map(toFinding)
+      .sort(
+        (a, b) =>
+          (SEV[a.severity] ?? 9) - (SEV[b.severity] ?? 9) || a.fingerprint.localeCompare(b.fingerprint),
+      ),
+    agents: agents.map(toAgentRun).sort((a, b) => a.seq - b.seq),
+  };
+}
+
 export function toSnapshot(
-  job: Resurrection & { attempts: RepairAttempt[] },
+  job: Resurrection & {
+    attempts: RepairAttempt[];
+    intel?: IntelRow | null;
+    findings?: FindingRow[];
+    agentRuns?: AgentRun[];
+  },
   viewerId: string | null = null,
 ): JobSnapshot {
   return {
@@ -67,6 +149,8 @@ export function toSnapshot(
     baseline: (job.baseline ?? null) as JobSnapshot['baseline'],
     publishMode: job.publishMode,
     owned: job.ownerId !== null && job.ownerId === viewerId,
+    options: { deepAnalysis: job.deepAnalysis, autoRepair: job.autoRepair },
+    intel: toIntelView(job.intel, job.findings, job.agentRuns),
   };
 }
 

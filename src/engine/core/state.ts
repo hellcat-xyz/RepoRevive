@@ -28,6 +28,25 @@ export function canTransition(from: JobStatus, to: JobStatus): boolean {
   return FLOW[from].includes(to);
 }
 
+/** Statuses a worker can be in while running a job (not queued, not terminal). */
+export const RUNNING_STATUSES: readonly JobStatus[] = [
+  'CLONING',
+  'ANALYZING',
+  'BASELINE',
+  'DIAGNOSING',
+  'REPAIRING',
+  'VERIFYING',
+  'REPORTING',
+];
+
+/**
+ * Recovery after a worker died mid-run: a running job may be restarted from scratch (back to QUEUED,
+ * fresh clone, earlier attempts discarded) a bounded number of times. Terminal jobs never restart.
+ */
+export function canRestart(status: JobStatus, retries: number, maxRetries: number): boolean {
+  return RUNNING_STATUSES.includes(status) && retries < maxRetries;
+}
+
 export class InvalidTransitionError extends Error {
   constructor(
     readonly from: JobStatus,

@@ -1,17 +1,10 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import type { AttemptRecord, JobStatus } from '@/engine/core/types';
 import type { JobReporter, JobUpdate } from '@/engine/pipeline';
-import { TERMINAL_STATUSES } from '@/engine/core/state';
+import { canRestart, RUNNING_STATUSES, TERMINAL_STATUSES } from '@/engine/core/state';
+import type { AgentRunRecord, RepositoryIntel } from '@/engine/intel/types';
 
-const RUNNING_STATUSES = [
-  'CLONING',
-  'ANALYZING',
-  'BASELINE',
-  'DIAGNOSING',
-  'REPAIRING',
-  'VERIFYING',
-  'REPORTING',
-] as const;
+export const MAX_JOB_RETRIES = 1;
 
 function json(v: unknown): Prisma.InputJsonValue | undefined {
   return v === undefined ? undefined : (JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue);
@@ -28,6 +21,8 @@ export async function createJob(
     publishMode?: 'PATCH_ONLY' | 'REVIEW_PR' | 'AUTO_PR';
     allowPartialPublish?: boolean;
     allowForkPublish?: boolean;
+    deepAnalysis?: boolean;
+    autoRepair?: boolean;
   },
 ) {
   return db.resurrection.create({
@@ -40,6 +35,8 @@ export async function createJob(
       publishMode: input.publishMode ?? 'PATCH_ONLY',
       allowPartialPublish: input.allowPartialPublish ?? false,
       allowForkPublish: input.allowForkPublish ?? false,
+      deepAnalysis: input.deepAnalysis ?? true,
+      autoRepair: input.autoRepair ?? true,
     },
     select: { id: true },
   });
@@ -68,25 +65,88 @@ export async function touchLock(db: PrismaClient, jobId: string, workerId: strin
   });
 }
 
-/** Jobs whose worker died mid-run are failed, never silently resumed (partial sandbox state is untrusted). */
-export async function failStaleJobs(db: PrismaClient, staleAfterMs: number): Promise<number> {
+/**
+ * Jobs whose worker died mid-run. Each is restarted from scratch once (`MAX_JOB_RETRIES`): back to QUEUED,
+ * earlier attempts, findings, agent runs and analysis deleted, so the fresh run cannot mix with partial,
+ * untrusted sandbox state. Events are kept (the sequence continues) and a log line records the restart.
+ * Jobs that already used their retry are failed.
+ */
+export async function recoverStaleJobs(
+  db: PrismaClient,
+  staleAfterMs: number,
+  maxRetries = MAX_JOB_RETRIES,
+): Promise<{ requeued: number; failed: number }> {
   const cutoff = new Date(Date.now() - staleAfterMs);
-  const res = await db.resurrection.updateMany({
+  const stale = await db.resurrection.findMany({
     where: { status: { in: [...RUNNING_STATUSES] }, OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }] },
-    data: {
-      status: 'FAILED',
-      health: 'UNRECOVERABLE',
-      errorCode: 'WORKER_INTERRUPTED',
-      errorMessage: 'The worker stopped while this resurrection was running. Please start it again.',
-      finishedAt: new Date(),
-    },
+    select: { id: true, status: true, retryCount: true },
   });
+  let requeued = 0;
+  let failed = 0;
+  for (const job of stale) {
+    if (canRestart(job.status, job.retryCount, maxRetries)) {
+      const seq = await maxEventSeq(db, job.id);
+      await db.$transaction([
+        db.repairAttempt.deleteMany({ where: { resurrectionId: job.id } }),
+        db.finding.deleteMany({ where: { resurrectionId: job.id } }),
+        db.agentRun.deleteMany({ where: { resurrectionId: job.id } }),
+        db.repositoryIntel.deleteMany({ where: { resurrectionId: job.id } }),
+        // Guarded by status and lock so two recovering workers cannot both requeue it.
+        db.resurrection.updateMany({
+          where: { id: job.id, status: job.status, OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }] },
+          data: {
+            status: 'QUEUED',
+            health: 'DEAD',
+            heartbeat: 0,
+            currentStage: null,
+            lockedBy: null,
+            lockedAt: null,
+            retryCount: { increment: 1 },
+            report: Prisma.DbNull,
+            patch: null,
+          },
+        }),
+        db.jobEvent.create({
+          data: {
+            resurrectionId: job.id,
+            seq: seq + 1,
+            type: 'log',
+            level: 'warn',
+            message:
+              'The worker stopped while this resurrection was running. Restarting it from a fresh clone.',
+            data: { source: 'engine' },
+          },
+        }),
+      ]);
+      requeued++;
+    } else {
+      await db.resurrection.updateMany({
+        where: { id: job.id, status: job.status },
+        data: {
+          status: 'FAILED',
+          health: 'UNRECOVERABLE',
+          errorCode: 'WORKER_INTERRUPTED',
+          errorMessage:
+            'The worker stopped while this resurrection was running (already restarted once). Please start it again.',
+          finishedAt: new Date(),
+          lockedBy: null,
+        },
+      });
+      failed++;
+    }
+  }
   // Claimed but never started: release back to the queue.
   await db.resurrection.updateMany({
     where: { status: 'QUEUED', lockedBy: { not: null }, lockedAt: { lt: cutoff } },
     data: { lockedBy: null, lockedAt: null },
   });
-  return res.count;
+  return { requeued, failed };
+}
+
+/** Backwards-compatible wrapper: number of jobs that were failed or restarted. */
+export async function failStaleJobs(db: PrismaClient, staleAfterMs: number): Promise<number> {
+  const r = await recoverStaleJobs(db, staleAfterMs);
+  return r.requeued + r.failed;
 }
 
 export async function maxEventSeq(db: PrismaClient, jobId: string): Promise<number> {
@@ -143,6 +203,66 @@ export class PrismaJobReporter implements JobReporter {
         diff: a.diff,
         verification: json(a.verification),
         durationMs: Math.round(a.durationMs),
+      },
+    });
+  }
+
+  async saveIntel(intel: RepositoryIntel): Promise<void> {
+    const data = {
+      inventory: json(intel.inventory)!,
+      architecture: intel.architecture ? json(intel.architecture) : Prisma.DbNull,
+      coverage: json(intel.coverage)!,
+      plan: intel.plan ? json(intel.plan) : Prisma.DbNull,
+      summary: json(intel.summary)!,
+    };
+    await this.db.repositoryIntel.upsert({
+      where: { resurrectionId: this.jobId },
+      create: { resurrectionId: this.jobId, ...data },
+      update: data,
+    });
+    // Findings: upsert by (job, fingerprint) so repeated saves (status updates) never duplicate rows.
+    for (const f of intel.findings) {
+      const row = {
+        rule: f.rule,
+        category: f.category,
+        severity: f.severity,
+        confidence: f.confidence,
+        title: f.title.slice(0, 500),
+        project: f.project ?? null,
+        package: f.package ?? null,
+        file: f.file ?? null,
+        line: f.line ?? null,
+        evidence: f.evidence.slice(0, 4000),
+        rootCause: f.rootCause,
+        reproduction: f.reproduction ?? null,
+        suggestedRepair: f.suggestedRepair,
+        autoRepairSafe: f.autoRepairSafe,
+        source: f.source,
+        status: f.status,
+        references: f.references ?? [],
+      };
+      await this.db.finding.upsert({
+        where: { resurrectionId_fingerprint: { resurrectionId: this.jobId, fingerprint: f.fingerprint } },
+        create: { resurrectionId: this.jobId, fingerprint: f.fingerprint, ...row },
+        update: row,
+      });
+    }
+  }
+
+  async saveAgentRun(r: AgentRunRecord): Promise<void> {
+    await this.db.agentRun.create({
+      data: {
+        resurrectionId: this.jobId,
+        seq: r.seq,
+        role: r.role,
+        kind: r.kind,
+        status: r.status,
+        summary: r.summary,
+        model: r.model ?? null,
+        fingerprint: r.fingerprint ?? null,
+        promptTokens: r.promptTokens ?? null,
+        completionTokens: r.completionTokens ?? null,
+        durationMs: Math.round(r.durationMs),
       },
     });
   }

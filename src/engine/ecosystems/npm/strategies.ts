@@ -17,6 +17,7 @@ import {
   supportedAtMost,
   DEFAULT_NODE_MAJOR,
 } from './runtime';
+import { npmVulnerableDependency } from './security-strategies';
 import { upstreamRefPin } from './upstream-strategies';
 import { eraMatchedVersion, rangeLike } from './versions';
 
@@ -359,4 +360,5 @@ export const npmStrategies: FixStrategy[] = [
   addMissingDependency,
   pinTypes,
   replaceNodeSass,
+  npmVulnerableDependency,
 ];

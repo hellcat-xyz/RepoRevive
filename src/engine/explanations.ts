@@ -176,6 +176,12 @@ export const ISSUE_EXPLANATIONS: Record<IssueKind, { cause: string; advice: stri
     advice:
       'Fix the path or restore the missing file. RepoRevive only rewrites a reference when an existing file differs by letter case alone.',
   },
+  'vulnerable-dependency': {
+    cause:
+      'The installed version of a dependency is listed as affected by one or more published security advisories (OSV database).',
+    advice:
+      'Upgrade to a fixed release. RepoRevive only applies upgrades within the installed major version and verifies them; major upgrades need human review.',
+  },
   unknown: {
     cause: 'The step failed with an error that no built-in rule recognises.',
     advice:

@@ -67,6 +67,7 @@ export type IssueKind =
   | 'build-script-failure'
   | 'compile-error'
   | 'broken-reference'
+  | 'vulnerable-dependency'
   | 'unknown';
 
 export type Severity = 'critical' | 'error' | 'warning' | 'info';

@@ -119,6 +119,17 @@ export class Workspace {
     return fs.readFile(abs, 'utf8');
   }
 
+  /** Size in bytes of a regular file, or null when it does not exist or is not a regular file. */
+  async size(rel: string): Promise<number | null> {
+    try {
+      const st = await fs.lstat(await this.resolve(rel));
+      return st.isFile() ? st.size : null;
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
+  }
+
   /** Lists regular files and directories (no symlinks) directly under `relDir` ("" for root). */
   async list(relDir = ''): Promise<{ name: string; type: 'file' | 'dir' }[]> {
     const abs = relDir === '' ? this.root : await this.resolve(relDir);

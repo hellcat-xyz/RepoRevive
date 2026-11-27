@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState } from 'react';
 import { SUPPORTED_ECOSYSTEMS } from '@/lib/ecosystems';
 import { parseGitHubUrl } from '@/lib/github';
+import { JobOptions, type JobOptionsValue } from './JobOptions';
 import { PublishOptions, type PublishChoice } from './PublishOptions';
 import { useGithub } from './useGithub';
 
@@ -27,6 +28,7 @@ export function ResurrectForm() {
     allowFork: false,
     allowPartial: false,
   });
+  const [options, setOptions] = useState<JobOptionsValue>({ deepAnalysis: true, autoRepair: true });
   const needsGithub = publish.mode !== 'PATCH_ONLY';
   const blocked = needsGithub && !github.status.connected;
 
@@ -53,6 +55,8 @@ export function ResurrectForm() {
           publishMode: publish.mode,
           allowFork: publish.allowFork,
           allowPartial: publish.allowPartial,
+          deepAnalysis: options.deepAnalysis,
+          autoRepair: options.autoRepair,
         }),
       });
       const body = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
@@ -189,6 +193,7 @@ export function ResurrectForm() {
           )}
         </AnimatePresence>
       </div>
+      <JobOptions value={options} onChange={setOptions} />
       <PublishOptions
         value={publish}
         onChange={setPublish}

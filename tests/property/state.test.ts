@@ -1,6 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { canTransition, InvalidTransitionError, isTerminal, JobStateMachine } from '@/engine/core/state';
+import {
+  canRestart,
+  canTransition,
+  InvalidTransitionError,
+  isTerminal,
+  JobStateMachine,
+  RUNNING_STATUSES,
+} from '@/engine/core/state';
 import type { JobStatus } from '@/engine/core/types';
 import { stepsArb } from '../helpers/arbitraries';
 import { allStepsOk, computeHealth } from '@/engine/core/verification';
@@ -81,5 +88,35 @@ describe('computeHealth', () => {
 
   it('is UNRECOVERABLE without a final result', () => {
     expect(computeHealth(null, null)).toBe('UNRECOVERABLE');
+  });
+});
+
+describe('restart after a worker crash', () => {
+  it('only running jobs restart, and at most maxRetries times', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<JobStatus>(
+          'QUEUED',
+          'CLONING',
+          'ANALYZING',
+          'BASELINE',
+          'DIAGNOSING',
+          'REPAIRING',
+          'VERIFYING',
+          'REPORTING',
+          'COMPLETED',
+          'FAILED',
+          'CANCELLED',
+        ),
+        fc.nat(5),
+        fc.nat(3),
+        (status, retries, max) => {
+          const ok = canRestart(status, retries, max);
+          if (ok) expect(RUNNING_STATUSES).toContain(status);
+          if (status === 'QUEUED' || isTerminal(status)) expect(ok).toBe(false);
+          if (retries >= max) expect(ok).toBe(false);
+        },
+      ),
+    );
   });
 });

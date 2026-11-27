@@ -19,6 +19,10 @@ const BodySchema = z.object({
   publishMode: z.enum(['PATCH_ONLY', 'REVIEW_PR', 'AUTO_PR']).default('PATCH_ONLY'),
   allowFork: z.boolean().default(false),
   allowPartial: z.boolean().default(false),
+  /** Architecture graph, security rules and vulnerability lookups. */
+  deepAnalysis: z.boolean().default(true),
+  /** Apply and verify fixes; false = analysis only. */
+  autoRepair: z.boolean().default(true),
 });
 
 const globalForLimiter = globalThis as unknown as { rrLimiter?: RateLimiter };
@@ -87,6 +91,8 @@ export async function POST(req: NextRequest) {
     publishMode: parsedBody.data.publishMode,
     allowPartialPublish: parsedBody.data.allowPartial,
     allowForkPublish: parsedBody.data.allowFork,
+    deepAnalysis: parsedBody.data.deepAnalysis,
+    autoRepair: parsedBody.data.autoRepair,
   });
   return NextResponse.json({ id: job.id }, { status: 201 });
 }

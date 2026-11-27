@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AttemptRecord, Health, JobStatus, StageName } from '@/engine/core/types';
 import { isFinished } from '@/lib/health';
-import type { ClientEvent, JobSnapshot } from '@/lib/types';
+import type { AgentRunRecord, ClientEvent, JobSnapshot } from '@/lib/types';
 import type { TerminalLine } from './Terminal';
 
 export interface ResurrectionState {
   snapshot: JobSnapshot | null;
   lines: TerminalLine[];
   attempts: AttemptRecord[];
+  /** Agent runs (persisted rows merged with live events). */
+  agents: AgentRunRecord[];
   status: JobStatus | null;
   health: Health;
   heartbeat: number;
@@ -25,11 +27,18 @@ export interface ResurrectionState {
 
 const MAX_LINES = 8000;
 
+function mergeAgents(a: AgentRunRecord[], b: AgentRunRecord[]): AgentRunRecord[] {
+  const bySeq = new Map(a.map((x) => [x.seq, x]));
+  for (const x of b) bySeq.set(x.seq, x);
+  return [...bySeq.values()].sort((x, y) => x.seq - y.seq);
+}
+
 export function useResurrection(id: string) {
   const [state, setState] = useState<ResurrectionState>({
     snapshot: null,
     lines: [],
     attempts: [],
+    agents: [],
     status: null,
     health: 'DEAD',
     heartbeat: 0,
@@ -60,6 +69,7 @@ export function useResurrection(id: string) {
       heartbeat: snap.heartbeat,
       stage: snap.currentStage ?? s.stage,
       attempts: snap.attempts.length >= s.attempts.length ? snap.attempts : s.attempts,
+      agents: mergeAgents(s.agents, snap.intel?.agents ?? []),
       finished: isFinished(snap.status),
     }));
     return snap;
@@ -127,6 +137,14 @@ export function useResurrection(id: string) {
               );
               break;
             }
+            case 'agent': {
+              const a = d.agent as AgentRunRecord;
+              setState((s) => ({ ...s, agents: mergeAgents(s.agents, [a]) }));
+              break;
+            }
+            case 'intel':
+              void loadSnapshot().catch(() => undefined);
+              break;
             case 'publication':
               pending.current.push({
                 seq: e.seq,

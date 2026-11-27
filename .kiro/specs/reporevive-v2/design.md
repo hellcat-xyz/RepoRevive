@@ -81,3 +81,7 @@ EMPTY_PATCH, UNSUPPORTED_CHANGE, POLICY). Retryable codes go to `FAILED(retryabl
 - Pipeline: proposals with `kind: 'static'` that pass verification are recorded `VERIFIED_STATIC`. Health for
   static-only projects comes from `computeStaticHealth` (remaining issues), not from skipped steps.
 - `Verifier` pulls a runtime image only when the plan has a command, so a static site never starts Docker.
+
+## StrategyContext extensions (RepoRevive 2.0)
+
+Optional `intel` (repository summary, import neighbours, findings per file) and `agent` (records developer/reviewer runs) fields. Ecosystem adapters are unchanged; see .kiro/specs/reporevive-intelligence/design.md.

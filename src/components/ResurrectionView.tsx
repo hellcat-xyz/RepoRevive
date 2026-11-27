@@ -10,7 +10,11 @@ import { Dashboard } from './Dashboard';
 import { EcgMonitor } from './EcgMonitor';
 import { EcosystemPanel } from './EcosystemPanel';
 import { GraveyardScene } from './GraveyardScene';
+import { FindingsPanel } from './FindingsPanel';
 import { HealthBadge } from './HealthBadge';
+import { IntelPanel } from './IntelPanel';
+import { IntelReport } from './IntelReport';
+import { AgentActivity, PlanPanel } from './PlanPanel';
 import { ProjectsPanel } from './ProjectsPanel';
 import { PublicationPanel } from './PublicationPanel';
 import { StageTimeline } from './StageTimeline';
@@ -133,6 +137,12 @@ export function ResurrectionView({ id }: { id: string }) {
           )}
         </motion.div>
 
+        {snap?.intel && <IntelPanel intel={snap.intel} />}
+        {snap && !snap.options.autoRepair && (
+          <p className="mt-4 rounded-md border border-candle/30 bg-candle/5 p-3 text-sm text-candle">
+            Automatic repair is off for this job: it reports findings and the baseline, and changes nothing.
+          </p>
+        )}
         {snap && <EcosystemPanel snap={snap} />}
         {snap?.report?.projects && <ProjectsPanel projects={snap.report.projects} />}
 
@@ -198,6 +208,14 @@ export function ResurrectionView({ id }: { id: string }) {
           </section>
         </div>
 
+        {(snap?.intel || r.agents.length > 0) && (
+          <div className="mt-6 grid gap-5 lg:grid-cols-3">
+            {snap?.intel?.findings && <FindingsPanel findings={snap.intel.findings} />}
+            {snap?.intel?.plan && <PlanPanel plan={snap.intel.plan} />}
+            <AgentActivity agents={r.agents} live={r.live && !r.finished} />
+          </div>
+        )}
+
         {snap?.owned && snap.publishMode !== 'PATCH_ONLY' && (
           <PublicationPanel
             jobId={id}
@@ -211,6 +229,7 @@ export function ResurrectionView({ id }: { id: string }) {
         {r.finished && snap?.report && (
           <div className="mt-10">
             <Dashboard id={id} report={snap.report} attempts={snap.attempts} hasPatch={snap.hasPatch} />
+            <IntelReport report={snap.report} />
           </div>
         )}
       </div>

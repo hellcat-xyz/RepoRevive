@@ -10,7 +10,9 @@ import type {
   Sandbox,
   UpstreamResolver,
 } from '@/engine/core/ports';
+import type { Advisory, VulnerabilityDatabase, VulnQuery } from '@/engine/core/ports';
 import type { AttemptRecord } from '@/engine/core/types';
+import type { AgentRunRecord, RepositoryIntel } from '@/engine/intel/types';
 import type { JobReporter, JobUpdate } from '@/engine/pipeline';
 
 export interface WorldView {
@@ -112,6 +114,16 @@ export function simplePackument(name: string, versions: [string, string][], bins
 export class MemoryReporter implements JobReporter {
   readonly updates: JobUpdate[] = [];
   readonly attempts: AttemptRecord[] = [];
+  readonly agents: AgentRunRecord[] = [];
+  intel: RepositoryIntel | null = null;
+  intelSaves = 0;
+  async saveIntel(i: RepositoryIntel) {
+    this.intel = JSON.parse(JSON.stringify(i)) as RepositoryIntel;
+    this.intelSaves++;
+  }
+  async saveAgentRun(r: AgentRunRecord) {
+    this.agents.push(r);
+  }
   async update(f: JobUpdate) {
     this.updates.push(f);
   }
@@ -173,4 +185,27 @@ export class FakeUpstream implements UpstreamResolver {
     this.calls.push(`fileExists ${owner}/${repo}@${sha}:${path}`);
     return this.files.has(`${owner}/${repo}@${sha}:${path}`);
   }
+}
+
+/** Scripted OSV: `advisories` maps `ecosystem:name@version` to advisories. `fail` makes every query reject. */
+export class FakeVulnDb implements VulnerabilityDatabase {
+  readonly queries: VulnQuery[][] = [];
+  fail = false;
+  constructor(private readonly advisories: Record<string, Advisory[]>) {}
+  async query(q: VulnQuery[]): Promise<Advisory[][]> {
+    this.queries.push(q);
+    if (this.fail) throw new Error('OSV unreachable');
+    return q.map((x) => this.advisories[`${x.ecosystem}:${x.name}@${x.version}`] ?? []);
+  }
+}
+
+export function advisory(id: string, fixed: string[], severity: Advisory['severity'] = 'high'): Advisory {
+  return {
+    id,
+    aliases: [],
+    summary: `${id} summary`,
+    severity,
+    fixed,
+    url: `https://osv.dev/vulnerability/${id}`,
+  };
 }

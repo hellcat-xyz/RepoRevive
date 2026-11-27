@@ -37,6 +37,16 @@ const EnvSchema = z.object({
   LLM_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
   LLM_MODEL: z.string().default('gpt-4o-mini'),
   LLM_MAX_ATTEMPTS_PER_ISSUE: z.coerce.number().int().min(1).max(10).default(3),
+  LLM_MAX_REQUESTS: z.coerce.number().int().min(1).max(500).default(30),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(1000).max(20_000_000).default(400_000),
+  MAX_FILES_MODIFIED: z.coerce.number().int().min(1).max(1000).default(50),
+  MAX_PATCH_KB: z.coerce.number().int().min(1).max(20_480).default(1024),
+  ANALYSIS_MAX_FILES: z.coerce.number().int().min(100).max(200_000).default(20_000),
+  ANALYSIS_MAX_FILE_KB: z.coerce.number().int().min(16).max(8192).default(512),
+  ANALYSIS_MAX_TOTAL_MB: z.coerce.number().int().min(1).max(2048).default(128),
+  ANALYSIS_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(1800).default(120),
+  /** Vulnerability database used on the host: osv (api.osv.dev) or off. */
+  VULN_DB: z.enum(['osv', 'off']).default('osv'),
   // GitHub App (user-to-server OAuth) for sign-in and pull requests. All optional; the feature is off unless all are set.
   GITHUB_APP_CLIENT_ID: blankToUndefined(z.string()),
   GITHUB_APP_CLIENT_SECRET: blankToUndefined(z.string()),
@@ -108,6 +118,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     maxAttempts: e.MAX_REPAIR_ATTEMPTS,
     maxProjects: e.MAX_SUBPROJECTS,
     llmMaxPerIssue: e.LLM_MAX_ATTEMPTS_PER_ISSUE,
+    llmBudget: { maxRequests: e.LLM_MAX_REQUESTS, maxTokens: e.LLM_MAX_TOKENS },
+    maxFilesModified: e.MAX_FILES_MODIFIED,
+    maxPatchBytes: e.MAX_PATCH_KB * 1024,
+    analysis: {
+      maxFiles: e.ANALYSIS_MAX_FILES,
+      maxFileBytes: e.ANALYSIS_MAX_FILE_KB * 1024,
+      maxTotalBytes: e.ANALYSIS_MAX_TOTAL_MB * 1024 * 1024,
+      timeBudgetMs: e.ANALYSIS_TIMEOUT_SECONDS * 1000,
+    },
+    vulnDb: e.VULN_DB,
     sandbox: { memory: e.SANDBOX_MEMORY, cpus: e.SANDBOX_CPUS, pidsLimit: e.SANDBOX_PIDS_LIMIT },
     cloneTimeoutMs: e.CLONE_TIMEOUT_SECONDS * 1000,
     timeouts: {

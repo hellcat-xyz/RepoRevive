@@ -1,6 +1,28 @@
 import type { AttemptRecord, Health, JobStatus, StageName } from '@/engine/core/types';
 import type { ProjectAnalysis } from '@/engine/ecosystems/types';
 import type { ReportVerification, ResurrectionReport } from '@/engine/report';
+import type {
+  AgentRunRecord,
+  Architecture,
+  Coverage,
+  Finding,
+  IntelSummary,
+  RepairPlan,
+  RepositoryIntel,
+} from '@/engine/intel/types';
+
+export type { AgentRunRecord, Finding, IntelSummary, RepairPlan };
+
+/** Live repository intelligence for a job (from RepositoryIntel, Finding and AgentRun rows). */
+export interface JobIntelView {
+  summary: IntelSummary;
+  coverage: Coverage;
+  inventory: RepositoryIntel['inventory'];
+  architecture: Architecture | null;
+  plan: RepairPlan | null;
+  findings: Finding[];
+  agents: AgentRunRecord[];
+}
 
 export type { AttemptRecord, Health, JobStatus, StageName, ResurrectionReport };
 
@@ -33,6 +55,9 @@ export interface JobSnapshot {
   publishMode: 'PATCH_ONLY' | 'REVIEW_PR' | 'AUTO_PR';
   /** True when the viewer owns the job (publication controls are shown only then). */
   owned: boolean;
+  options: { deepAnalysis: boolean; autoRepair: boolean };
+  /** Null until the analysis stage has run (and for historic jobs). */
+  intel: JobIntelView | null;
 }
 
 export interface JobSummary {
@@ -49,7 +74,17 @@ export interface JobSummary {
 /** One SSE message. */
 export interface ClientEvent {
   seq: number;
-  type: 'stage' | 'status' | 'log' | 'heartbeat' | 'issue' | 'attempt' | 'done' | 'publication';
+  type:
+    | 'stage'
+    | 'status'
+    | 'log'
+    | 'heartbeat'
+    | 'issue'
+    | 'attempt'
+    | 'intel'
+    | 'agent'
+    | 'done'
+    | 'publication';
   level: string;
   message: string;
   data: Record<string, unknown> | null;

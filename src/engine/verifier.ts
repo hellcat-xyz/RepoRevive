@@ -5,6 +5,7 @@ import type { EventSink, Sandbox } from './core/ports';
 import type { Issue, RuntimeSelection, StepName, StepResult, VerificationResult } from './core/types';
 import { STEP_NAMES } from './core/types';
 import { scoreSteps, uniqueIssues } from './core/verification';
+import { redactSecrets } from './intel/secrets';
 import type { Workspace } from './core/workspace';
 import type { Ecosystem } from './ecosystems/types';
 
@@ -14,6 +15,8 @@ export interface VerifierOptions {
   cacheDir: string;
   /** Extra env for every sandbox command (allow-listed, no secrets). */
   env?: Record<string, string>;
+  /** Extra file-based issues re-checked on every verification (e.g. vulnerable dependencies). */
+  extraIssues?: () => Promise<Issue[]>;
 }
 
 export interface VerifyOptions {
@@ -131,6 +134,7 @@ export class Verifier {
         issues.push(...(await this.eco.diagnose(r, { ws: this.ws, runtime })));
     }
     issues.push(...(await this.eco.staticIssues(this.ws)));
+    if (this.opts.extraIssues) issues.push(...(await this.opts.extraIssues()));
 
     return {
       runtime: runtime.image,
@@ -184,7 +188,8 @@ export class Verifier {
       command: display,
       exitCode: res.exitCode,
       durationMs: res.durationMs,
-      logTail: res.output,
+      // Repository output can print credentials; nothing downstream (diagnosis, report, DB) sees them.
+      logTail: redactSecrets(res.output),
     };
   }
 }

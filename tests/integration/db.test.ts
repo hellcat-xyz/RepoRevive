@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ResurrectionPipeline } from '@/engine/pipeline';
 import { toSnapshot } from '@/server/api';
 import { DbEventSink } from '@/server/event-sink';
-import { claimNextJob, createJob, failStaleJobs, PrismaJobReporter } from '@/server/jobs';
+import { claimNextJob, createJob, failStaleJobs, PrismaJobReporter, recoverStaleJobs } from '@/server/jobs';
 import { fakeClock, FakeRegistry, FakeSandbox, makeRepo } from '../helpers/fake-world';
 
 /**
@@ -94,19 +94,57 @@ describe.runIf(enabled)('database-backed pipeline', () => {
     expect(snap.hasPatch).toBe(true);
   });
 
-  it('fails stale running jobs on worker restart', async () => {
+  it('restarts a stale running job once from scratch, then fails it if the worker dies again', async () => {
     const job = await createJob(db, {
       repoUrl: 'https://github.com/ghost/stale',
       owner: 'ghost',
       name: 'stale',
       clientIp: null,
     });
-    await db.resurrection.update({
-      where: { id: job.id },
-      data: { status: 'REPAIRING', lockedBy: 'dead-worker', lockedAt: new Date(Date.now() - 3_600_000) },
+    const stale = () =>
+      db.resurrection.update({
+        where: { id: job.id },
+        data: { status: 'REPAIRING', lockedBy: 'dead-worker', lockedAt: new Date(Date.now() - 3_600_000) },
+      });
+    await stale();
+    await db.repairAttempt.create({
+      data: {
+        resurrectionId: job.id,
+        seq: 1,
+        issueKind: 'unknown',
+        fingerprint: 'f',
+        strategyId: 's',
+        title: 't',
+        rationale: 'r',
+        status: 'REVERTED',
+        files: [],
+      },
     });
+    await db.agentRun.create({
+      data: {
+        resurrectionId: job.id,
+        seq: 1,
+        role: 'planner',
+        kind: 'deterministic',
+        status: 'completed',
+        summary: 's',
+      },
+    });
+
+    const first = await recoverStaleJobs(db, 60_000);
+    expect(first.requeued).toBeGreaterThanOrEqual(1);
+    let row = await db.resurrection.findUniqueOrThrow({ where: { id: job.id } });
+    expect(row).toMatchObject({ status: 'QUEUED', retryCount: 1, lockedBy: null });
+    // Partial results of the interrupted run are discarded so the fresh run cannot collide with them.
+    expect(await db.repairAttempt.count({ where: { resurrectionId: job.id } })).toBe(0);
+    expect(await db.agentRun.count({ where: { resurrectionId: job.id } })).toBe(0);
+    expect((await db.jobEvent.findMany({ where: { resurrectionId: job.id } })).at(-1)?.message).toMatch(
+      /Restarting/,
+    );
+
+    await stale();
     expect(await failStaleJobs(db, 60_000)).toBeGreaterThanOrEqual(1);
-    const row = await db.resurrection.findUniqueOrThrow({ where: { id: job.id } });
+    row = await db.resurrection.findUniqueOrThrow({ where: { id: job.id } });
     expect(row.status).toBe('FAILED');
     expect(row.errorCode).toBe('WORKER_INTERRUPTED');
   });

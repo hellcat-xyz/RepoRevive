@@ -15,6 +15,8 @@ import { allStepsOk } from './core/verification';
 import type { ProjectAnalysis } from './ecosystems/types';
 import { DEP_SECTIONS, parseManifest } from './ecosystems/npm/manifest';
 import { ISSUE_EXPLANATIONS } from './explanations';
+import type { LlmUsage } from './core/ports';
+import type { AgentRunRecord, RepositoryIntel } from './intel/types';
 
 export interface StepSummary {
   status: StepResult['status'];
@@ -54,6 +56,16 @@ export interface ReportProject {
   /** Why the project was not verified (project cap, time budget), when applicable. */
   notRun?: string;
   error?: { code: string; message: string };
+  /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
+  intel?: ReportIntel;
+}
+
+export interface ReportIntel extends RepositoryIntel {
+  agents: AgentRunRecord[];
+  llmUsage: LlmUsage | null;
+  options: { deepAnalysis: boolean; autoRepair: boolean };
+  /** Budgets that stopped work early, in plain words. */
+  limitsReached: string[];
 }
 
 export interface ResurrectionReport {
@@ -92,6 +104,16 @@ export interface ResurrectionReport {
   patch: { files: number; additions: number; deletions: number };
   durationMs: number;
   error?: { code: string; message: string };
+  /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
+  intel?: ReportIntel;
+}
+
+export interface ReportIntel extends RepositoryIntel {
+  agents: AgentRunRecord[];
+  llmUsage: LlmUsage | null;
+  options: { deepAnalysis: boolean; autoRepair: boolean };
+  /** Budgets that stopped work early, in plain words. */
+  limitsReached: string[];
 }
 
 const LOG_TAIL_LINES = 60;
@@ -156,6 +178,16 @@ export interface ReportProjectInput {
   health: Health;
   notRun?: string;
   error?: { code: string; message: string };
+  /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
+  intel?: ReportIntel;
+}
+
+export interface ReportIntel extends RepositoryIntel {
+  agents: AgentRunRecord[];
+  llmUsage: LlmUsage | null;
+  options: { deepAnalysis: boolean; autoRepair: boolean };
+  /** Budgets that stopped work early, in plain words. */
+  limitsReached: string[];
 }
 
 export interface BuildReportInput {
@@ -177,6 +209,16 @@ export interface BuildReportInput {
   durationMs: number;
   now: Date;
   error?: { code: string; message: string };
+  /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
+  intel?: ReportIntel;
+}
+
+export interface ReportIntel extends RepositoryIntel {
+  agents: AgentRunRecord[];
+  llmUsage: LlmUsage | null;
+  options: { deepAnalysis: boolean; autoRepair: boolean };
+  /** Budgets that stopped work early, in plain words. */
+  limitsReached: string[];
 }
 
 function headlineFor(
@@ -200,7 +242,7 @@ function headlineFor(
   switch (health) {
     case 'REVIVED':
       return baselineOk
-        ? `This repository was never dead: it installs, builds, and tests cleanly as-is.${ci ? ' Its CI configuration was modernized.' : ''}`
+        ? `This repository was never dead: it installs, builds, and tests cleanly as-is.${ci ? ' Its CI configuration was modernized.' : ''}${verified ? ` ${verified} verified change${verified === 1 ? ' was' : 's were'} still applied (for example dependency security upgrades).` : ''}`
         : `Revived. ${verified} verified fix${verified === 1 ? '' : 'es'} brought every step back to life.`;
     case 'PARTIALLY_REVIVED':
       return `Partially revived. ${verified} verified fix${verified === 1 ? '' : 'es'} improved the repository, but some steps still fail.`;

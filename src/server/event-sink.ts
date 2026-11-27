@@ -37,6 +37,22 @@ export function toStoredEvent(e: PipelineEvent, seq: number): StoredEvent {
         data: { attempt: JSON.parse(JSON.stringify(summary)) as Record<string, unknown> },
       };
     }
+    case 'intel':
+      return {
+        seq,
+        type: 'intel',
+        level: 'info',
+        message,
+        data: { summary: JSON.parse(JSON.stringify(e.summary)) as Record<string, unknown> },
+      };
+    case 'agent':
+      return {
+        seq,
+        type: 'agent',
+        level: e.agent.status === 'completed' ? 'info' : 'warn',
+        message,
+        data: { agent: JSON.parse(JSON.stringify(e.agent)) as Record<string, unknown> },
+      };
     case 'done':
       return { seq, type: 'done', level: 'info', message, data: { health: e.health } };
   }

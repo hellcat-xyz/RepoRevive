@@ -121,3 +121,12 @@ failed repair never labelled verified. Docker and live GitHub tests are opt-in.
 ## R9 Pull request content
 
 1. When a kept fix came from the AI strategy, the PR body lists it under "AI-assisted changes" with its files and a review notice (see .kiro/specs/reporevive-llm-source-fixes).
+
+## R10 Vulnerable dependency upgrades (see .kiro/specs/reporevive-intelligence, I4)
+
+1. npm (`npm-vulnerable-dependency`) and Python (`python-vulnerable-requirement`, requirements*.txt pins only) each
+   ship their own strategy for issue kind `vulnerable-dependency`. Strategies are not shared across ecosystems.
+2. The target is the smallest release fixing every known OSV advisory within the installed major version, and it must
+   exist in the ecosystem registry. Major upgrades, transitive dependencies and Poetry/uv/Pipenv locks stay suggestions.
+3. npm keeps the author's range style and regenerates the lockfile in the sandbox; if regeneration fails nothing is proposed.
+4. When the report has repository intelligence, the PR body adds a "Repository analysis" section: languages, packages, analysed-file coverage, the vulnerability check status, ecosystems detected but not executed, findings fixed by the PR, and open security/dependency findings with confidence. Evidence is never copied into the body; everything passes through the PR redactor.

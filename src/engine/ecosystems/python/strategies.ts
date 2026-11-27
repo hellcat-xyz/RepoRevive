@@ -2,6 +2,7 @@ import { pickEraVersion } from '../../core/era';
 import type { FileEdit, FixProposal } from '../../core/types';
 import type { Workspace } from '../../core/workspace';
 import type { FixStrategy } from '../types';
+import { pythonVulnerableRequirement } from './security-strategies';
 import type { PythonProject } from './project';
 import { normalizeName, readPythonProject, REQUIREMENT_FILES } from './project';
 import { eraPythonMinor, resolvePythonDeclaration, supportedMinor } from './runtime';
@@ -399,4 +400,5 @@ export const pythonStrategies: FixStrategy[] = [
   pythonRelaxConflict,
   pythonAddMissingDependency,
   pythonCollectionsAbc,
+  pythonVulnerableRequirement,
 ];

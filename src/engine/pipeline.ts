@@ -35,6 +35,7 @@ import { discoverProjects, ECOSYSTEMS } from './ecosystems';
 import { listWorkflows } from './ecosystems/shared';
 import type { Ecosystem, FixStrategy, ProjectAnalysis, StrategyContext } from './ecosystems/types';
 import { ISSUE_EXPLANATIONS, SUGGESTION_ONLY } from './explanations';
+import { BudgetedLlm } from './llm/budget';
 import { llmSourceFix } from './llm/llm-strategy';
 import {
   buildReport,
@@ -43,6 +44,51 @@ import {
   summarizeVerification,
 } from './report';
 import { Verifier } from './verifier';
+import { analyzeRepository, EXECUTABLE_PACKAGE_MANAGERS, repositorySummary } from './intel/analyze';
+import type { OsvEcosystem } from './intel/lockfiles';
+import { buildRepairPlan, applyAttempts, sortByPlan } from './intel/plan';
+import { redactSecrets } from './intel/secrets';
+import { finalFindingStatus } from './intel/status';
+import type { AgentRunRecord, RepositoryIntel } from './intel/types';
+import { VulnerabilityLookup } from './intel/vulns';
+import type { VulnerabilityDatabase } from './core/ports';
+import type { StrategyIntel } from './ecosystems/types';
+import type { GraphResult } from './intel/graph';
+
+/** OSV ecosystem checked for each runtime ecosystem (one per adapter, so strategies never cross). */
+const OSV_ECOSYSTEM: Record<string, OsvEcosystem> = {
+  npm: 'npm',
+  python: 'PyPI',
+  rust: 'crates.io',
+  go: 'Go',
+  maven: 'Maven',
+};
+
+export interface AnalysisLimits {
+  maxFiles: number;
+  maxFileBytes: number;
+  maxTotalBytes: number;
+  timeBudgetMs: number;
+}
+
+export const DEFAULT_ANALYSIS_LIMITS: AnalysisLimits = {
+  maxFiles: 20_000,
+  maxFileBytes: 512 * 1024,
+  maxTotalBytes: 128 * 1024 * 1024,
+  timeBudgetMs: 120_000,
+};
+
+/** Redacts secrets from log lines before they reach any sink (database, UI, report). */
+class RedactingSink implements EventSink {
+  constructor(private readonly inner: EventSink) {}
+  emit(event: PipelineEvent): void {
+    // Every event's message is redacted; structured payloads (issues, attempts, findings) are redacted at their source.
+    this.inner.emit({ ...event, message: redactSecrets(event.message) });
+  }
+  flush(): Promise<void> {
+    return this.inner.flush?.() ?? Promise.resolve();
+  }
+}
 
 export const CLONE_IMAGE = 'node:22';
 
@@ -56,6 +102,17 @@ export interface PipelineConfig {
   maxProjects?: number;
   /** Most AI proposals offered for one issue. Defaults to 3. */
   llmMaxPerIssue?: number;
+  /** Architecture graph, security rules and vulnerability lookups. Defaults to true. */
+  deepAnalysis?: boolean;
+  /** Apply and verify fixes. When false the job only analyses and records the baseline. Defaults to true. */
+  autoRepair?: boolean;
+  analysis?: Partial<AnalysisLimits>;
+  /** Most distinct files the kept fixes of one job may change. Defaults to 50. */
+  maxFilesModified?: number;
+  /** Largest total diff (bytes) of kept fixes in one job. Defaults to 1 MB. */
+  maxPatchBytes?: number;
+  /** VULN_DB=off: report the vulnerability check as disabled. */
+  vulnDbDisabled?: boolean;
 }
 
 export interface JobUpdate {
@@ -80,6 +137,9 @@ export interface JobUpdate {
 export interface JobReporter {
   update(fields: JobUpdate): Promise<void>;
   saveAttempt(attempt: AttemptRecord): Promise<void>;
+  /** Persist repository intelligence (inventory, architecture, findings, plan). Called more than once. */
+  saveIntel?(intel: RepositoryIntel): Promise<void>;
+  saveAgentRun?(run: AgentRunRecord): Promise<void>;
 }
 
 export interface PipelineDeps {
@@ -90,6 +150,8 @@ export interface PipelineDeps {
   llm: LlmClient | null;
   /** Optional read-only GitHub lookups used by strategies that repair broken upstream downloads. */
   upstream?: UpstreamResolver | null;
+  /** Vulnerability database (OSV). Null/absent: dependency advisories are not checked. */
+  vulnerabilities?: VulnerabilityDatabase | null;
   sink: EventSink;
   reporter: JobReporter;
   clock?: Clock;
@@ -165,33 +227,102 @@ function meanScore(values: (number | undefined)[]): number {
 }
 
 function sortIssues(issues: Issue[]): Issue[] {
-  const stepOrder = (s: Issue['step']) => (s === 'static' ? 0 : STEP_NAMES.indexOf(s));
-  const sev = { critical: 0, error: 1, warning: 2, info: 3 } as const;
-  return [...issues].sort(
-    (a, b) => stepOrder(a.step) - stepOrder(b.step) || sev[a.severity] - sev[b.severity],
-  );
+  return sortByPlan(issues);
 }
 
 export class ResurrectionPipeline {
+  private readonly deps: PipelineDeps;
   private readonly clock: Clock;
   private readonly sm = new JobStateMachine('QUEUED');
   private readonly attempts: AttemptRecord[] = [];
+  private readonly agents: AgentRunRecord[] = [];
   private readonly startedAt: number;
   private heartbeat = 0;
   /** Folder of the project currently being processed ("" for the root project or job-level work). */
   private folder = '';
   /** Outcome detail of reverted attempts by seq, shown to the AI strategy on the next try. */
   private readonly attemptDetail = new Map<number, string>();
+  private intel: RepositoryIntel | null = null;
+  private graph: GraphResult | null = null;
+  private vulnLookup: VulnerabilityLookup | null = null;
+  /** Repository paths changed by kept fixes, and the total size of their diffs (budgets). */
+  private readonly keptFiles = new Set<string>();
+  private keptPatchBytes = 0;
+  private readonly limitsReached = new Set<string>();
 
   constructor(
-    private readonly deps: PipelineDeps,
+    deps: PipelineDeps,
     private readonly config: PipelineConfig,
   ) {
+    this.deps = { ...deps, sink: new RedactingSink(deps.sink) };
     this.clock = deps.clock ?? systemClock;
     this.startedAt = this.clock.now();
   }
 
   // ------------------------------------------------------------------ helpers
+
+  private async agent(run: Omit<AgentRunRecord, 'seq'>): Promise<void> {
+    const rec: AgentRunRecord = {
+      ...run,
+      seq: this.agents.length + 1,
+      summary: redactSecrets(run.summary).slice(0, 2000),
+    };
+    this.agents.push(rec);
+    this.deps.sink.emit({ type: 'agent', agent: rec, message: `${rec.role}: ${rec.summary.slice(0, 300)}` });
+    await this.deps.reporter
+      .saveAgentRun?.(rec)
+      .catch((err: unknown) =>
+        this.log(
+          `Could not persist agent run: ${err instanceof Error ? err.message : String(err)}`,
+          'warn',
+          'engine',
+        ),
+      );
+  }
+
+  private async saveIntel(): Promise<void> {
+    if (!this.intel || !this.deps.reporter.saveIntel) return;
+    await this.deps.reporter
+      .saveIntel(this.intel)
+      .catch((err: unknown) =>
+        this.log(
+          `Could not persist repository analysis: ${err instanceof Error ? err.message : String(err)}`,
+          'warn',
+          'engine',
+        ),
+      );
+  }
+
+  private strategyIntel(folder: string): StrategyIntel | undefined {
+    const intel = this.intel;
+    if (!intel) return undefined;
+    const graph = this.graph;
+    const full = (p: string) => prefixPath(folder, p);
+    const rel = (p: string) =>
+      folder && p.startsWith(folder + '/') ? p.slice(folder.length + 1) : folder ? null : p;
+    return {
+      summary: repositorySummary(intel),
+      neighbours: (p) => {
+        if (!graph) return [];
+        const f = full(p);
+        const out: { path: string; relation: string }[] = [];
+        for (const t of graph.edges.get(f) ?? []) {
+          const r = rel(t);
+          if (r) out.push({ path: r, relation: `imported by ${p}` });
+        }
+        for (const t of graph.reverse.get(f) ?? []) {
+          const r = rel(t);
+          if (r) out.push({ path: r, relation: `imports ${p}` });
+        }
+        return out.slice(0, 15);
+      },
+      findingsFor: (p) =>
+        intel.findings
+          .filter((x) => x.file === full(p) && x.status === 'open')
+          .slice(0, 5)
+          .map((x) => `${x.severity} ${x.rule} line ${x.line ?? '?'}: ${x.title}`),
+    };
+  }
 
   private log(
     message: string,
@@ -360,6 +491,8 @@ export class ResurrectionPipeline {
         llmMaxPerIssue: this.config.llmMaxPerIssue,
         current: state,
         log: (m) => this.log(m, 'info', 'repair'),
+        intel: this.strategyIntel(this.folder),
+        agent: (r) => void this.agent(r),
         sandbox: {
           regenerateFiles: (edits) => this.regenerateFiles(ws, eco, edits, runtime, cacheDir),
           regenerateLockfile: async (edits) => {
@@ -505,6 +638,22 @@ export class ResurrectionPipeline {
       'info',
       'patch',
     );
+    const maxFiles = this.config.maxFilesModified ?? 50;
+    const maxBytes = this.config.maxPatchBytes ?? 1024 * 1024;
+    const newFiles = proposal.edits
+      .map((e) => prefixPath(this.folder, e.path))
+      .filter((p) => !this.keptFiles.has(p));
+    const overFiles = this.keptFiles.size + newFiles.length > maxFiles;
+    const overBytes = this.keptPatchBytes + diff.length > maxBytes;
+    if (overFiles || overBytes) {
+      await ws.rollback(snapshot);
+      const limit = overFiles
+        ? `Files-modified budget of ${maxFiles} reached (MAX_FILES_MODIFIED).`
+        : `Patch size budget of ${maxBytes} bytes reached (MAX_PATCH_BYTES).`;
+      this.limitsReached.add(limit);
+      this.log(`Not verifying "${proposal.title}": ${limit} Candidate rolled back.`, 'warn', 'repair');
+      return prev;
+    }
     await this.setStatus('VERIFYING', `Verifying: ${proposal.title}`);
     this.log('Re-running install, build, and test with the candidate applied.', 'info', 'verify');
 
@@ -518,6 +667,14 @@ export class ResurrectionPipeline {
       throw err;
     }
     const decision = decideAcceptance(prev, next, issue.fingerprint);
+    await this.agent({
+      role: 'verifier',
+      kind: 'sandbox',
+      status: decision.accept ? 'completed' : 'rejected',
+      summary: `${decision.accept ? 'Accepted' : 'Rejected'} "${proposal.title}": ${decision.reason} (install ${next.steps.install.status}, build ${next.steps.build.status}, test ${next.steps.test.status})`,
+      durationMs: this.clock.now() - started,
+      fingerprint: issue.fingerprint,
+    });
     const base = {
       issueKind: issue.kind,
       fingerprint: issue.fingerprint,
@@ -537,6 +694,8 @@ export class ResurrectionPipeline {
         ? `Statically verified: the targeted issue is gone and nothing that passed before regressed. The project was not executed. ${decision.reason}`
         : decision.reason;
       this.log(`Fix verified and kept: ${proposal.title}. ${reason}`, 'success', 'repair');
+      for (const p of newFiles) this.keptFiles.add(p);
+      this.keptPatchBytes += diff.length;
       await this.recordAttempt({ ...base, reason, status: staticOnly ? 'VERIFIED_STATIC' : 'VERIFIED' });
       return next;
     }
@@ -605,6 +764,154 @@ export class ResurrectionPipeline {
       await ws.rollback(snapshot);
     }
   }
+  // ------------------------------------------------------------------ intelligence
+
+  private async analyzeRepository(ws: Workspace, ecosystems: string[]): Promise<void> {
+    const deep = this.config.deepAnalysis ?? true;
+    const limits = { ...DEFAULT_ANALYSIS_LIMITS, ...this.config.analysis };
+    if (deep && this.deps.vulnerabilities)
+      this.vulnLookup = new VulnerabilityLookup(this.deps.vulnerabilities);
+    const started = this.clock.now();
+    this.log(
+      deep
+        ? 'Building the repository inventory and architecture map (read-only, nothing is executed).'
+        : 'Deep analysis is off: building the file inventory only.',
+      'info',
+      'analyze',
+    );
+    try {
+      const res = await analyzeRepository(ws, {
+        deep,
+        ...limits,
+        timeBudgetMs: Math.min(limits.timeBudgetMs, Math.max(10_000, this.timeLeft() / 4)),
+        now: () => this.clock.now(),
+        executable: EXECUTABLE_PACKAGE_MANAGERS,
+        vulns: this.vulnLookup,
+        vulnDbDisabled: this.config.vulnDbDisabled,
+      });
+      this.intel = res.intel;
+      this.graph = res.graph;
+      const s = res.intel.summary;
+      const c = res.intel.coverage;
+      await this.agent({
+        role: 'intelligence',
+        kind: 'deterministic',
+        status: 'completed',
+        summary:
+          `Inventoried ${res.inventory.totals.files} files in ${res.inventory.totals.directories} folders; ` +
+          `languages ${
+            s.languages
+              .slice(0, 5)
+              .map((l) => `${l.language} ${l.files}`)
+              .join(', ') || 'none'
+          }; ` +
+          `${s.packages} package(s)${s.monorepoTools.length ? ` (${s.monorepoTools.map((m) => m.name).join(', ')})` : ''}; ` +
+          (res.graph
+            ? `${res.graph.architecture.parsedFiles} files parsed, ${s.architecture.edges} internal imports, ${s.architecture.cycles} cycle(s), ${s.architecture.routes} route(s), ${s.architecture.models} model(s).`
+            : 'architecture map skipped.'),
+        durationMs: this.clock.now() - started,
+      });
+      for (const r of res.inventory.excluded)
+        this.log(
+          `Excluded ${r.count} path(s): ${r.reason} (e.g. ${r.examples.slice(0, 3).join(', ')})`,
+          'debug',
+          'analyze',
+        );
+      if (res.inventory.truncated)
+        this.log(`Inventory incomplete: ${res.inventory.truncated.reason}`, 'warn', 'analyze');
+      for (const n of c.notExecuted)
+        this.log(`Detected but not executed (no install/build/test adapter): ${n}`, 'warn', 'analyze');
+      this.log(
+        `Coverage: ${c.sourceFilesAnalyzed}/${c.sourceFiles} source files analysed (${c.percent}%). Vulnerability check: ${c.vulnerabilityCheck}.`,
+        c.percent < 100 ? 'warn' : 'info',
+        'analyze',
+      );
+      const sev = s.severity;
+      await this.agent({
+        role: 'bug-hunter',
+        kind: 'deterministic',
+        status: 'completed',
+        summary: `${res.intel.findings.length} finding(s): ${sev.critical} critical, ${sev.high} high, ${sev.medium} medium, ${sev.low} low, ${sev.info} info. Ecosystems to verify: ${ecosystems.join(', ')}.`,
+        durationMs: c.durationMs,
+      });
+      for (const f of res.intel.findings
+        .filter((x) => x.severity === 'critical' || x.severity === 'high')
+        .slice(0, 25))
+        this.log(`Finding [${f.severity}/${f.confidence}]: ${f.title}`, 'warn', 'analyze');
+      this.deps.sink.emit({ type: 'intel', summary: s, message: 'Repository analysis complete' });
+      await this.saveIntel();
+    } catch (err) {
+      // Analysis is advisory: a failure here must not stop the resurrection, but it is never hidden.
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(`Repository analysis failed: ${msg}`, 'error', 'analyze');
+      await this.agent({
+        role: 'intelligence',
+        kind: 'deterministic',
+        status: 'failed',
+        summary: msg,
+        durationMs: this.clock.now() - started,
+      });
+    }
+  }
+
+  private vulnIssuesFor(run: {
+    ws: Workspace;
+    folder: string;
+    eco: Ecosystem;
+  }): (() => Promise<Issue[]>) | undefined {
+    const lookup = this.vulnLookup;
+    const eco = OSV_ECOSYSTEM[run.eco.id];
+    if (!lookup || !eco) return undefined;
+    return () => lookup.issuesFor(run.ws, run.folder, eco);
+  }
+
+  private async planRepairs(
+    runs: { folder: string; eco: Ecosystem; baseline: VerificationResult | null }[],
+  ): Promise<void> {
+    const started = this.clock.now();
+    const issues = runs.flatMap((r) =>
+      (r.baseline?.issues ?? []).map((issue) => ({
+        project: r.folder,
+        issue,
+        automatable:
+          !SUGGESTION_ONLY.has(issue.kind) &&
+          this.strategiesFor(r.eco).some((s) => s.handles.includes(issue.kind)),
+      })),
+    );
+    const plan = buildRepairPlan({ issues, findings: this.intel?.findings ?? [] });
+    if (this.intel) this.intel.plan = plan;
+    await this.agent({
+      role: 'planner',
+      kind: 'deterministic',
+      status: 'completed',
+      summary: `Repair plan: ${plan.items.length} item(s): ${plan.summary.autoRepair} automatic, ${plan.summary.humanReview} need human review, ${plan.summary.informational} informational.${plan.items.some((i) => i.conflictsWith.length) ? ' Items editing the same file are applied one at a time and re-verified.' : ''}`,
+      durationMs: this.clock.now() - started,
+    });
+    for (const i of plan.items.slice(0, 15))
+      this.log(`Plan ${i.id} [${i.action}, risk ${i.risk}]: ${i.title}`, 'info', 'diagnose');
+    await this.saveIntel();
+  }
+
+  private async finalizeIntel(changes: FileChange[]): Promise<void> {
+    if (!this.intel) return;
+    const finalContent = new Map(changes.map((c) => [c.path, c.after]));
+    this.intel.findings = finalFindingStatus(
+      this.intel.findings,
+      this.attempts,
+      finalContent,
+      new Date(this.clock.now()),
+    );
+    if (this.intel.plan) applyAttempts(this.intel.plan.items, this.attempts);
+    if (this.intel.plan)
+      for (const i of this.intel.plan.items)
+        if (
+          i.status === 'planned' &&
+          this.intel.findings.some((f) => i.fingerprints.includes(f.fingerprint) && f.status === 'fixed')
+        )
+          i.status = 'repaired';
+    await this.saveIntel();
+  }
+
   private async staticCiFixes(ws: Workspace, workflows: string[], targetMajor: number): Promise<Issue[]> {
     const issues: Issue[] = [];
     for (const wf of workflows) {
@@ -746,6 +1053,11 @@ export class ResurrectionPipeline {
         this.log(msg, 'warn', 'analyze');
       }
 
+      await this.analyzeRepository(
+        ws,
+        discovery.projects.map((p) => p.ecosystem.displayName),
+      );
+
       await phase(async (run) => {
         const analysis = await run.eco.analyze(run.ws);
         run.analysis = analysis;
@@ -774,6 +1086,7 @@ export class ResurrectionPipeline {
             networkForBuild: this.config.networkForBuild,
             cacheDir,
             env: SANDBOX_ENV,
+            extraIssues: this.vulnIssuesFor(run),
           },
         );
       });
@@ -829,8 +1142,16 @@ export class ResurrectionPipeline {
         }
         if (baseline.issues.length === 0) this.log('No runtime failures found.', 'success', 'diagnose');
       });
+      await this.planRepairs(runs);
+      const autoRepair = this.config.autoRepair ?? true;
+      if (!autoRepair)
+        this.log(
+          'Automatic repair is turned off for this job: analysis and baseline only, nothing is changed.',
+          'warn',
+          'repair',
+        );
 
-      if (runs.some((r) => !r.notRun && !r.error && (r.baseline?.issues.length ?? 0) > 0)) {
+      if (autoRepair && runs.some((r) => !r.notRun && !r.error && (r.baseline?.issues.length ?? 0) > 0)) {
         await this.setStatus('REPAIRING', 'Attempting resurrection');
         await this.stage('repair', 'Applying fixes one at a time, verifying each');
         await phase(async (run) => {
@@ -857,7 +1178,8 @@ export class ResurrectionPipeline {
 
       await this.checkCancelled();
       // GitHub Actions workflows live at the repository root and are fixed once, after the projects.
-      const ciRun = runs.find((r) => r.eco.supportsCiModernize && r.verifier && !r.error && !r.notRun);
+      const ciRun =
+        autoRepair && runs.find((r) => r.eco.supportsCiModernize && r.verifier && !r.error && !r.notRun);
       if (ciRun) {
         const finalRuntime = await ciRun.verifier!.runtime();
         const rootRun = runs.find((r) => r.folder === '');
@@ -906,6 +1228,13 @@ export class ResurrectionPipeline {
       changes.sort((a, b) => a.path.localeCompare(b.path));
     }
     const patch = createGitPatch(changes);
+    await this.finalizeIntel(changes).catch((err: unknown) =>
+      this.log(
+        `Could not update finding status: ${err instanceof Error ? err.message : String(err)}`,
+        'warn',
+        'report',
+      ),
+    );
 
     const projectResults = runs.map((r) => {
       const ran = !r.notRun && r.baseline !== null;
@@ -975,6 +1304,32 @@ export class ResurrectionPipeline {
       now: new Date(this.clock.now()),
       error: error ? { code: error.code, message: error.message } : undefined,
     });
+    if (this.intel) {
+      const llmUsage = this.deps.llm?.usage?.() ?? null;
+      const budgetNote = this.deps.llm instanceof BudgetedLlm ? this.deps.llm.budget.exhausted : null;
+      if (budgetNote) this.limitsReached.add(budgetNote);
+      if (this.vulnLookup?.failed)
+        this.limitsReached.add(
+          'The vulnerability database could not be reached during a re-check; earlier results were kept.',
+        );
+      report.intel = {
+        ...this.intel,
+        agents: this.agents,
+        llmUsage,
+        options: {
+          deepAnalysis: this.config.deepAnalysis ?? true,
+          autoRepair: this.config.autoRepair ?? true,
+        },
+        limitsReached: [...this.limitsReached],
+      };
+      const open = this.intel.findings.filter(
+        (f) => f.status !== 'fixed' && (f.severity === 'critical' || f.severity === 'high'),
+      );
+      if (open.length)
+        report.recommendations.push(
+          `${open.length} critical/high finding(s) remain open; see the security and findings sections.`,
+        );
+    }
 
     this.log(
       `Resurrection report generated: health ${health}, ${changes.length} file(s) in the verified patch.`,

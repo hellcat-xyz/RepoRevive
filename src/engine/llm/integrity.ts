@@ -11,6 +11,10 @@ const FORCE_PASS_RE = /\|\|\s*true\b|;\s*true\s*$|\bexit\s+0\b|--passWithNoTests
 const DANGEROUS_RE =
   /\bchild_process\b|\bexecSync\b|\bspawnSync\b|\beval\s*\(|\bnew Function\s*\(|process\.env\.\w*(?:TOKEN|SECRET|PASSWORD|API_?KEY)\w*|os\.system\s*\(|subprocess\.(?:run|Popen|call)\s*\(/g;
 
+/** Assertion-like statements; a test file must not lose any. */
+const ASSERT_RE =
+  /\bexpect\s*\(|\bassert\w*\s*[.(]|\bthrow\s+new\s+\w*Error\b|\.should\b|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\bassert_eq!|\bassert!|\bpanic!\s*\(|\bself\.assert\w+\s*\(/g;
+
 const count = (re: RegExp, text: string): number => text.match(re)?.length ?? 0;
 const isTestFile = (p: string) =>
   /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go)$|Tests?\.java$|(?:^|\/)tests\/[^/]+\.rs$/i.test(
@@ -40,6 +44,8 @@ export function checkEditIntegrity(path: string, before: string | null, after: s
     const casesBefore = count(TEST_CASE_RE, before);
     if (count(TEST_CASE_RE, after) < casesBefore && (isTestFile(path) || casesBefore > 0))
       return `Edit removes test cases from ${path}.`;
+    if (isTestFile(path) && count(ASSERT_RE, after) < count(ASSERT_RE, before))
+      return `Edit removes assertions from ${path}.`;
   } else {
     if (count(SKIP_RE, after) > 0) return `New file ${path} skips or disables tests.`;
     if (count(FORCE_PASS_RE, after) > 0) return `New file ${path} forces a step to pass.`;

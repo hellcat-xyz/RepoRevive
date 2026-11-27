@@ -96,6 +96,12 @@ model Resurrection {
   publishMode         PublishMode @default(PATCH_ONLY)
   allowPartialPublish Boolean     @default(false)
   allowForkPublish    Boolean     @default(false)
+  /// Architecture graph, security rules and vulnerability lookups (RepoRevive 2.0).
+  deepAnalysis        Boolean     @default(true)
+  /// Apply and verify fixes; false = analysis and baseline only.
+  autoRepair          Boolean     @default(true)
+  /// Automatic restarts after a worker died mid-run (fresh clone each time).
+  retryCount          Int         @default(0)
   createdAt           DateTime    @default(now())
   startedAt           DateTime?
   finishedAt          DateTime?
@@ -105,6 +111,9 @@ model Resurrection {
   events      JobEvent[]
   ownerUser   User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   publication Publication?
+  intel       RepositoryIntel?
+  findings    Finding[]
+  agentRuns   AgentRun[]
 
   @@index([status, createdAt])
   @@index([createdAt])
@@ -252,4 +261,73 @@ model Publication {
 
   @@index([status, updatedAt])
   @@index([targetOwner, targetRepo, baseSha])
+}
+
+/// Repository intelligence for one job (inventory summary, architecture map, coverage, repair plan).
+model RepositoryIntel {
+  id             String   @id @default(cuid())
+  resurrectionId String   @unique
+  inventory      Json
+  architecture   Json?
+  coverage       Json
+  plan           Json?
+  summary        Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  resurrection Resurrection @relation(fields: [resurrectionId], references: [id], onDelete: Cascade)
+}
+
+/// One evidence-backed finding. Evidence is redacted before it is stored.
+model Finding {
+  id              String   @id @default(cuid())
+  resurrectionId  String
+  fingerprint     String
+  rule            String
+  category        String
+  severity        String
+  confidence      String
+  title           String
+  project         String?
+  package         String?
+  file            String?
+  line            Int?
+  evidence        String
+  rootCause       String
+  reproduction    String?
+  suggestedRepair String
+  autoRepairSafe  Boolean  @default(false)
+  source          String
+  status          String   @default("open")
+  references      String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  resurrection Resurrection @relation(fields: [resurrectionId], references: [id], onDelete: Cascade)
+
+  @@unique([resurrectionId, fingerprint])
+  @@index([resurrectionId, severity])
+  @@index([category, severity])
+}
+
+/// One agent execution (deterministic analysis, LLM developer/reviewer, sandbox verification).
+model AgentRun {
+  id               String   @id @default(cuid())
+  resurrectionId   String
+  seq              Int
+  role             String
+  kind             String
+  status           String
+  summary          String
+  model            String?
+  fingerprint      String?
+  promptTokens     Int?
+  completionTokens Int?
+  durationMs       Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  resurrection Resurrection @relation(fields: [resurrectionId], references: [id], onDelete: Cascade)
+
+  @@unique([resurrectionId, seq])
+  @@index([resurrectionId, role])
 }
