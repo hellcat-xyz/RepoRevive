@@ -100,6 +100,48 @@ export const npmEcosystem: Ecosystem = {
     ];
   },
 
+  async checks(ws, _runtime, timeoutMs) {
+    const m = await readManifest(ws);
+    if (!m) return [];
+    const scripts = scriptsOf(m.json);
+    const pm = await detectPackageManager(ws);
+    const out: { id: string; label: string; command: string[]; timeoutMs: number }[] = [];
+    const typecheckScript = scripts.typecheck?.trim()
+      ? 'typecheck'
+      : scripts['type-check']?.trim()
+        ? 'type-check'
+        : null;
+    if (typecheckScript)
+      out.push({
+        id: 'typecheck',
+        label: `Type check (${typecheckScript} script)`,
+        command: runScriptCommand(pm, typecheckScript),
+        timeoutMs,
+      });
+    else if (
+      (await ws.exists('tsconfig.json')) &&
+      dependenciesOf(m.json).some((d) => d.name === 'typescript') &&
+      !pm.berry
+    )
+      out.push({
+        id: 'typecheck',
+        label: 'Type check (tsc --noEmit)',
+        command: ['node', 'node_modules/typescript/bin/tsc', '--noEmit', '-p', 'tsconfig.json'],
+        timeoutMs,
+      });
+    if (scripts.lint?.trim())
+      out.push({ id: 'lint', label: 'Lint (lint script)', command: runScriptCommand(pm, 'lint'), timeoutMs });
+    return out;
+  },
+
+  async runtimeStart(ws) {
+    const m = await readManifest(ws);
+    if (!m || !scriptsOf(m.json).start?.trim()) return null;
+    const argv = runScriptCommand(await detectPackageManager(ws), 'start');
+    // Fixed templates from runScriptCommand: either ['sh', '-c', '<fixed string>'] or ['npm', 'run', 'start'].
+    return argv[0] === 'sh' ? argv[2]! : argv.join(' ');
+  },
+
   async installFingerprint(ws, runtime) {
     const h = createHash('sha256').update(runtime.image);
     for (const f of INSTALL_INPUTS)

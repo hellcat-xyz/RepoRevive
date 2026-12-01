@@ -4,6 +4,8 @@ import type { JobReporter, JobUpdate } from '@/engine/pipeline';
 import { canRestart, RUNNING_STATUSES, TERMINAL_STATUSES } from '@/engine/core/state';
 import type { AgentRunRecord, RepositoryIntel } from '@/engine/intel/types';
 
+import { JOB_SETTING_DEFAULTS } from '@/lib/job-settings';
+
 export const MAX_JOB_RETRIES = 1;
 
 function json(v: unknown): Prisma.InputJsonValue | undefined {
@@ -32,11 +34,11 @@ export async function createJob(
       name: input.name,
       clientIp: input.clientIp,
       ownerId: input.ownerId ?? null,
-      publishMode: input.publishMode ?? 'PATCH_ONLY',
-      allowPartialPublish: input.allowPartialPublish ?? false,
-      allowForkPublish: input.allowForkPublish ?? false,
-      deepAnalysis: input.deepAnalysis ?? true,
-      autoRepair: input.autoRepair ?? true,
+      publishMode: input.publishMode ?? JOB_SETTING_DEFAULTS.publishMode,
+      allowPartialPublish: input.allowPartialPublish ?? JOB_SETTING_DEFAULTS.allowPartial,
+      allowForkPublish: input.allowForkPublish ?? JOB_SETTING_DEFAULTS.allowFork,
+      deepAnalysis: input.deepAnalysis ?? JOB_SETTING_DEFAULTS.deepAnalysis,
+      autoRepair: input.autoRepair ?? JOB_SETTING_DEFAULTS.autoRepair,
     },
     select: { id: true },
   });
@@ -66,34 +68,53 @@ export async function touchLock(db: PrismaClient, jobId: string, workerId: strin
 }
 
 /**
- * Jobs whose worker died mid-run. Each is restarted from scratch once (`MAX_JOB_RETRIES`): back to QUEUED,
- * earlier attempts, findings, agent runs and analysis deleted, so the fresh run cannot mix with partial,
- * untrusted sandbox state. Events are kept (the sequence continues) and a log line records the restart.
- * Jobs that already used their retry are failed.
+ * Jobs whose worker died mid-run (or was shut down). A job with a pending cancel request is cancelled.
+ * Otherwise it is restarted from scratch once (`MAX_JOB_RETRIES`): back to QUEUED with its settings untouched,
+ * earlier attempts, findings, agent runs, analysis and derived columns cleared, so the fresh run cannot mix
+ * with partial, untrusted sandbox state. Events are kept (the sequence continues) and a log line records the
+ * restart. Jobs that already used their retry are failed. Every update is guarded by status and lock, so two
+ * recovering workers cannot both act on the same job.
  */
 export async function recoverStaleJobs(
   db: PrismaClient,
   staleAfterMs: number,
   maxRetries = MAX_JOB_RETRIES,
-): Promise<{ requeued: number; failed: number }> {
+): Promise<{ requeued: number; failed: number; cancelled: number }> {
   const cutoff = new Date(Date.now() - staleAfterMs);
+  const staleWhere = { OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }] };
   const stale = await db.resurrection.findMany({
-    where: { status: { in: [...RUNNING_STATUSES] }, OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }] },
-    select: { id: true, status: true, retryCount: true },
+    where: { status: { in: [...RUNNING_STATUSES] }, ...staleWhere },
+    select: { id: true, status: true, retryCount: true, cancelRequested: true },
   });
   let requeued = 0;
   let failed = 0;
+  let cancelled = 0;
   for (const job of stale) {
+    const guard = { id: job.id, status: job.status, ...staleWhere };
+    if (job.cancelRequested) {
+      const r = await db.resurrection.updateMany({
+        where: guard,
+        data: {
+          status: 'CANCELLED',
+          health: 'UNRECOVERABLE',
+          errorCode: 'CANCELLED',
+          errorMessage: 'The resurrection was cancelled.',
+          finishedAt: new Date(),
+          lockedBy: null,
+        },
+      });
+      cancelled += r.count;
+      continue;
+    }
     if (canRestart(job.status, job.retryCount, maxRetries)) {
       const seq = await maxEventSeq(db, job.id);
-      await db.$transaction([
+      const [, , , , r] = await db.$transaction([
         db.repairAttempt.deleteMany({ where: { resurrectionId: job.id } }),
         db.finding.deleteMany({ where: { resurrectionId: job.id } }),
         db.agentRun.deleteMany({ where: { resurrectionId: job.id } }),
         db.repositoryIntel.deleteMany({ where: { resurrectionId: job.id } }),
-        // Guarded by status and lock so two recovering workers cannot both requeue it.
         db.resurrection.updateMany({
-          where: { id: job.id, status: job.status, OR: [{ lockedAt: { lt: cutoff } }, { lockedAt: null }] },
+          where: guard,
           data: {
             status: 'QUEUED',
             health: 'DEAD',
@@ -103,7 +124,14 @@ export async function recoverStaleJobs(
             lockedAt: null,
             retryCount: { increment: 1 },
             report: Prisma.DbNull,
+            analysis: Prisma.DbNull,
+            baseline: Prisma.DbNull,
+            final: Prisma.DbNull,
             patch: null,
+            runtime: null,
+            errorCode: null,
+            errorMessage: null,
+            finishedAt: null,
           },
         }),
         db.jobEvent.create({
@@ -118,10 +146,10 @@ export async function recoverStaleJobs(
           },
         }),
       ]);
-      requeued++;
+      requeued += r.count;
     } else {
-      await db.resurrection.updateMany({
-        where: { id: job.id, status: job.status },
+      const r = await db.resurrection.updateMany({
+        where: guard,
         data: {
           status: 'FAILED',
           health: 'UNRECOVERABLE',
@@ -132,7 +160,7 @@ export async function recoverStaleJobs(
           lockedBy: null,
         },
       });
-      failed++;
+      failed += r.count;
     }
   }
   // Claimed but never started: release back to the queue.
@@ -140,13 +168,13 @@ export async function recoverStaleJobs(
     where: { status: 'QUEUED', lockedBy: { not: null }, lockedAt: { lt: cutoff } },
     data: { lockedBy: null, lockedAt: null },
   });
-  return { requeued, failed };
+  return { requeued, failed, cancelled };
 }
 
-/** Backwards-compatible wrapper: number of jobs that were failed or restarted. */
+/** Backwards-compatible wrapper: number of jobs that were restarted, failed or cancelled. */
 export async function failStaleJobs(db: PrismaClient, staleAfterMs: number): Promise<number> {
   const r = await recoverStaleJobs(db, staleAfterMs);
-  return r.requeued + r.failed;
+  return r.requeued + r.failed + r.cancelled;
 }
 
 export async function maxEventSeq(db: PrismaClient, jobId: string): Promise<number> {

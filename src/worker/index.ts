@@ -10,11 +10,12 @@ import { HttpNpmRegistry } from '@/engine/ecosystems/npm/registry-http';
 import { OsvVulnerabilityDatabase } from '@/engine/intel/osv-http';
 import { BudgetedLlm, LlmBudget } from '@/engine/llm/budget';
 import { OpenAiCompatibleClient } from '@/engine/llm/openai-client';
-import { ResurrectionPipeline } from '@/engine/pipeline';
+import { type JobReporter, ResurrectionPipeline } from '@/engine/pipeline';
 import { GitHubUpstreamResolver } from '@/engine/upstream/github-http';
 import { parseGitHubUrl } from '@/lib/github';
 import { DockerSandbox } from '@/sandbox/docker-sandbox';
 import { config } from '@/server/config';
+import { pipelineConfigFor } from '@/server/job-config';
 import { prisma } from '@/server/db';
 import { DbEventSink } from '@/server/event-sink';
 import { afterJob, processPublications } from '@/server/publication-worker';
@@ -28,6 +29,21 @@ const STALE_AFTER_MS = 3 * 60_000;
 
 const running = new Map<string, Promise<void>>();
 let stopping = false;
+/** Sandboxes of running jobs, so a stopping worker can kill their containers. */
+const sandboxes = new Map<string, DockerSandbox>();
+/** Jobs handed back for recovery: their pipeline may still be unwinding, but must not write anything. */
+const abandoned = new Set<string>();
+
+/** A reporter that goes silent once its job was handed back for recovery (worker shutdown). */
+function guardReporter(inner: PrismaJobReporter, jobId: string): JobReporter {
+  const live = () => !abandoned.has(jobId);
+  return {
+    update: async (f) => (live() ? inner.update(f) : undefined),
+    saveAttempt: async (a) => (live() ? inner.saveAttempt(a) : undefined),
+    saveIntel: async (i) => (live() ? inner.saveIntel(i) : undefined),
+    saveAgentRun: async (r) => (live() ? inner.saveAgentRun(r) : undefined),
+  };
+}
 
 const registry = new HttpNpmRegistry();
 const registries = {
@@ -54,7 +70,7 @@ function jobLlm(): BudgetedLlm | null {
 async function runJob(jobId: string): Promise<void> {
   const job = await prisma.resurrection.findUniqueOrThrow({ where: { id: jobId } });
   const parsed = parseGitHubUrl(job.repoUrl);
-  const reporter = new PrismaJobReporter(prisma, jobId);
+  const reporter = guardReporter(new PrismaJobReporter(prisma, jobId), jobId);
   if (!parsed.ok) {
     await reporter.update({
       status: 'FAILED',
@@ -67,6 +83,7 @@ async function runJob(jobId: string): Promise<void> {
 
   const jobDir = path.join(cfg.dataDir, 'jobs', jobId);
   const sandbox = new DockerSandbox({ jobId, ...cfg.sandbox });
+  sandboxes.set(jobId, sandbox);
   // A restarted job must not see files left by an earlier, interrupted run.
   await sandbox.removeDir(jobDir).catch(() => undefined);
   const llm = jobLlm();
@@ -86,28 +103,14 @@ async function runJob(jobId: string): Promise<void> {
       llm,
       sink,
       reporter,
+      // Only an explicit user cancel stops a job. A stopping worker hands its jobs back for recovery instead.
       isCancelled: async () =>
-        stopping ||
         Boolean(
           (await prisma.resurrection.findUnique({ where: { id: jobId }, select: { cancelRequested: true } }))
             ?.cancelRequested,
         ),
     },
-    {
-      maxAttempts: cfg.maxAttempts,
-      maxProjects: cfg.maxProjects,
-      llmMaxPerIssue: cfg.llmMaxPerIssue,
-      deepAnalysis: job.deepAnalysis,
-      autoRepair: job.autoRepair,
-      analysis: cfg.analysis,
-      maxFilesModified: cfg.maxFilesModified,
-      maxPatchBytes: cfg.maxPatchBytes,
-      vulnDbDisabled: cfg.vulnDb === 'off',
-      jobTimeoutMs: cfg.jobTimeoutMs,
-      cloneTimeoutMs: cfg.cloneTimeoutMs,
-      timeouts: cfg.timeouts,
-      networkForBuild: cfg.networkForBuild,
-    },
+    pipelineConfigFor(job, cfg),
   );
 
   try {
@@ -129,6 +132,7 @@ async function runJob(jobId: string): Promise<void> {
       .catch(() => undefined);
   } finally {
     clearInterval(lockTimer);
+    sandboxes.delete(jobId);
     await sink.flush();
     await sandbox.reap().catch(() => undefined);
     await sandbox.removeDir(jobDir);
@@ -153,8 +157,10 @@ async function loop() {
       await recoverStaleJobs(prisma, STALE_AFTER_MS)
         .then(
           (r) =>
-            r.requeued + r.failed &&
-            console.warn(`[worker] recovered stale jobs: ${r.requeued} restarted, ${r.failed} failed`),
+            r.requeued + r.failed + r.cancelled > 0 &&
+            console.warn(
+              `[worker] recovered stale jobs: ${r.requeued} restarted, ${r.failed} failed, ${r.cancelled} cancelled`,
+            ),
         )
         .catch((err: unknown) => console.error('[worker] recovery failed', err));
     }
@@ -172,8 +178,10 @@ async function main() {
   await fs.mkdir(path.join(cfg.dataDir, 'jobs'), { recursive: true });
   const stale = await recoverStaleJobs(prisma, STALE_AFTER_MS);
   lastRecovery = Date.now();
-  if (stale.requeued + stale.failed)
-    console.warn(`[worker] interrupted jobs: ${stale.requeued} restarted, ${stale.failed} failed`);
+  if (stale.requeued + stale.failed + stale.cancelled)
+    console.warn(
+      `[worker] interrupted jobs: ${stale.requeued} restarted, ${stale.failed} failed, ${stale.cancelled} cancelled`,
+    );
   console.info(
     `[worker] ${workerId} ready (concurrency ${cfg.workerConcurrency}, AI agents ${cfg.llm ? 'on' : 'off'}, vulnerability DB ${cfg.vulnDb})`,
   );
@@ -183,12 +191,29 @@ async function main() {
 async function shutdown(signal: string) {
   if (stopping) process.exit(1);
   stopping = true;
-  console.info(`[worker] ${signal} received; cancelling ${running.size} running job(s)…`);
-  await Promise.race([Promise.allSettled(running.values()), new Promise((r) => setTimeout(r, 60_000))]);
+  console.info(
+    `[worker] ${signal} received; waiting up to ${cfg.shutdownGraceMs / 1000}s for ${running.size} running job(s)…`,
+  );
+  await Promise.race([
+    Promise.allSettled(running.values()),
+    new Promise((r) => setTimeout(r, cfg.shutdownGraceMs)),
+  ]);
+  // Jobs still running are handed back, not cancelled: kill their containers, silence their reporters and
+  // release the lock so recovery restarts them from a fresh clone (or cancels them if a cancel is pending).
+  for (const jobId of running.keys()) {
+    abandoned.add(jobId);
+    await sandboxes
+      .get(jobId)
+      ?.reap()
+      .catch(() => undefined);
+    await prisma.resurrection
+      .updateMany({ where: { id: jobId, lockedBy: workerId }, data: { lockedBy: null, lockedAt: null } })
+      .catch((err: unknown) => console.error(`[worker] could not release ${jobId}`, err));
+    console.info(`[worker] ${jobId} handed back for recovery`);
+  }
   await prisma.$disconnect();
   process.exit(0);
 }
-
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 

@@ -3,6 +3,9 @@ import { STEP_NAMES } from '../core/types';
 import type { Finding, FindingSeverity, PlanAction, PlanItem, PlanRisk, RepairPlan } from './types';
 import { SEVERITY_ORDER } from './types';
 
+/** Issues derived from static findings: repaired after runtime failures, before security upgrades. */
+const FINDING_KINDS: ReadonlySet<string> = new Set(['broken-import', 'missing-export', 'code-defect']);
+
 /**
  * Rank used by both the plan and the repair loop: install/static → build → test, then severity.
  * Security upgrades come last so they are verified on top of a project that installs.
@@ -10,7 +13,8 @@ import { SEVERITY_ORDER } from './types';
 export function planRank(issue: Pick<Issue, 'step' | 'severity' | 'kind'>): number {
   const step = issue.step === 'static' ? 0 : STEP_NAMES.indexOf(issue.step);
   const sev = { critical: 0, error: 1, warning: 2, info: 3 }[issue.severity];
-  return (issue.kind === 'vulnerable-dependency' ? 100 : 0) + step * 10 + sev;
+  const late = issue.kind === 'vulnerable-dependency' ? 100 : FINDING_KINDS.has(issue.kind) ? 50 : 0;
+  return late + step * 10 + sev;
 }
 
 export function sortByPlan<T extends Pick<Issue, 'step' | 'severity' | 'kind'>>(issues: T[]): T[] {
@@ -81,13 +85,16 @@ export function buildRepairPlan(input: PlanInput): RepairPlan {
       fingerprints: [issue.fingerprint],
       category: issue.kind,
       severity: ISSUE_SEVERITY[issue.severity],
-      action: human ? 'human-review' : 'auto-repair',
-      risk,
-      reason: human
-        ? issue.kind === 'vulnerable-dependency'
-          ? 'The fix needs a major version upgrade or has no published release; review required.'
-          : 'No automatic strategy handles this issue; manual follow-up.'
-        : `Detected by ${issue.step === 'static' ? 'static checks' : `the ${issue.step} step`}; an automatic strategy exists and every candidate is verified in the sandbox.`,
+      action: human ? 'human-review' : issue.data?.repairClass === 'B' ? 'ai-assisted' : 'auto-repair',
+      risk: issue.data?.repairClass === 'B' ? 'medium' : risk,
+      reason:
+        issue.data?.repairClass === 'B' && !human
+          ? 'Static finding (class B): an AI proposal is tried only with a passing test suite, a new or changed test and an independent review; the sandbox decides.'
+          : human
+            ? issue.kind === 'vulnerable-dependency'
+              ? 'The fix needs a major version upgrade or has no published release; review required.'
+              : 'No automatic strategy handles this issue; manual follow-up.'
+            : `Detected by ${issue.step === 'static' ? 'static checks' : `the ${issue.step} step`}; an automatic strategy exists and every candidate is verified in the sandbox.`,
       dependsOn,
       conflictsWith: [],
       status: 'planned',
@@ -96,7 +103,10 @@ export function buildRepairPlan(input: PlanInput): RepairPlan {
 
   // Findings not already covered by an issue: grouped by rule and package.
   const groups = new Map<string, Finding[]>();
+  const issueFps = new Set(items.flatMap((i) => i.fingerprints));
   for (const f of input.findings) {
+    // Tracked by a repair-loop issue (class A/B): the issue item above already covers it.
+    if (f.issueFingerprint && issueFps.has(f.issueFingerprint)) continue;
     if (
       f.category === 'dependency' &&
       items.some((i) => i.category === 'vulnerable-dependency' && i.title.startsWith(`${f.package}@`))
@@ -115,9 +125,13 @@ export function buildRepairPlan(input: PlanInput): RepairPlan {
       const action: PlanAction =
         worst.severity === 'info' || (worst.category === 'architecture' && worst.confidence === 'low')
           ? 'informational'
-          : worst.autoRepairSafe && !sensitive
-            ? 'auto-repair'
-            : 'human-review';
+          : sensitive
+            ? 'human-review'
+            : worst.repairClass === 'A' || (worst.repairClass === undefined && worst.autoRepairSafe)
+              ? 'auto-repair'
+              : worst.repairClass === 'B'
+                ? 'ai-assisted'
+                : 'human-review';
       return { fs, worst, action, sensitive };
     })
     .sort(
@@ -173,6 +187,7 @@ export function buildRepairPlan(input: PlanInput): RepairPlan {
     items,
     summary: {
       autoRepair: items.filter((i) => i.action === 'auto-repair').length,
+      aiAssisted: items.filter((i) => i.action === 'ai-assisted').length,
       humanReview: items.filter((i) => i.action === 'human-review').length,
       informational: items.filter((i) => i.action === 'informational').length,
     },

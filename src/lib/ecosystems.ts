@@ -14,8 +14,8 @@ export const SUPPORTED_ECOSYSTEMS: EcosystemInfo[] = [
   {
     id: 'npm',
     name: 'Node.js',
-    managers: ['npm'],
-    repairs: 'peer conflicts, dead git:// URLs, node-gyp, OpenSSL 3',
+    managers: ['npm', 'pnpm', 'Yarn'],
+    repairs: 'peer conflicts, dead git:// URLs, node-gyp, OpenSSL 3, vulnerable dependencies',
   },
   {
     id: 'python',
@@ -28,6 +28,18 @@ export const SUPPORTED_ECOSYSTEMS: EcosystemInfo[] = [
     name: 'Rust',
     managers: ['Cargo'],
     repairs: 'missing crates, toolchain/edition mismatch, stale Cargo.lock',
+  },
+  {
+    id: 'go',
+    name: 'Go',
+    managers: ['Go modules'],
+    repairs: 'stale go.sum, unavailable module versions, toolchain pin',
+  },
+  {
+    id: 'maven',
+    name: 'Java',
+    managers: ['Maven'],
+    repairs: 'blocked http:// repositories, unavailable artifacts, JDK pin',
   },
   {
     id: 'static',

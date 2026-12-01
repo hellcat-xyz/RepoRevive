@@ -170,6 +170,29 @@ async function review(
   return { ok: approved, reason: summary };
 }
 
+const TEST_PATH_RE =
+  /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go)$|Tests?\.(?:java|kt)$/i;
+export const isTestPath = (p: string) => TEST_PATH_RE.test(p);
+
+/**
+ * Policy for AI repair of static findings (class B): a test suite must exist so the fix is exercised, the client
+ * must support independent review, and security/secret/auth findings are never eligible. Returns why not, or null.
+ */
+export function staticPolicyRefusal(
+  issue: Issue,
+  ctx: Pick<StrategyContext, 'llm' | 'current'>,
+): string | null {
+  if (issue.data?.repairClass !== 'B') return 'only class-B findings are repaired with AI.';
+  if (/^(?:security|secret)\//.test(issue.data?.rule ?? '')) return 'security findings need human review.';
+  const t = ctx.current.steps.test;
+  if (t.status === 'skipped' && t.skipReason === 'no-test-suite')
+    return 'the project has no test suite to verify the fix.';
+  if (t.status !== 'passed')
+    return 'the test suite must pass first, so a new test for the fix is really checked.';
+  if (!ctx.llm?.reviewEdits) return 'no independent reviewer is available.';
+  return null;
+}
+
 export const llmSourceFix: FixStrategy = {
   id: LLM_STRATEGY_ID,
   handles: [
@@ -190,10 +213,22 @@ export const llmSourceFix: FixStrategy = {
     'import-path',
     'missing-feature',
     'build-script-failure',
+    'broken-import',
+    'missing-export',
+    'code-defect',
   ],
   invasiveness: 5,
   async propose(issue: Issue, ctx) {
-    if (!ctx.llm || issue.step === 'static') return [];
+    if (!ctx.llm) return [];
+    // Static findings: only class B, only with a test suite and an independent reviewer (see staticPolicy).
+    const staticFinding = issue.step === 'static';
+    if (staticFinding) {
+      const refusal = staticPolicyRefusal(issue, ctx);
+      if (refusal) {
+        ctx.log(`AI repair not attempted for "${issue.title}": ${refusal}`);
+        return [];
+      }
+    }
     const earlier = (ctx.attempts ?? []).filter(
       (a) => a.strategyId === LLM_STRATEGY_ID && a.fingerprint === issue.fingerprint,
     );
@@ -203,8 +238,12 @@ export const llmSourceFix: FixStrategy = {
       return [];
     }
 
-    const step = ctx.current.steps[issue.step];
-    const log = redactSecrets(step.logTail.split(/\r?\n/).slice(-150).join('\n'));
+    const step = staticFinding ? null : ctx.current.steps[issue.step as Exclude<Issue['step'], 'static'>];
+    const log = redactSecrets(
+      step
+        ? step.logTail.split(/\r?\n/).slice(-150).join('\n')
+        : `Static finding (${issue.data?.rule ?? issue.kind}) in ${issue.data?.file ?? '?'}:\n${issue.evidence}`,
+    );
     const { files, tree } = await buildLlmContext(ctx, issue, log);
     const related = files
       .flatMap((f) => ctx.intel?.neighbours(f.path) ?? [])
@@ -221,7 +260,7 @@ export const llmSourceFix: FixStrategy = {
     let raw: unknown;
     try {
       raw = await ctx.llm.proposeEdits({
-        step: issue.step,
+        step: staticFinding ? `static finding ${issue.data?.rule ?? issue.kind}` : issue.step,
         issueTitle: issue.title,
         logExcerpt: log,
         files: files.map((f) => ({ path: f.path, content: redactSecrets(f.content) })),
@@ -229,7 +268,7 @@ export const llmSourceFix: FixStrategy = {
         runtime: ctx.runtime.label,
         ecosystem: ctx.ecosystem?.id,
         packageManager: ctx.ecosystem?.packageManager,
-        command: step.command,
+        command: step?.command,
         repoSummary: ctx.intel?.summary,
         related,
         findings,
@@ -291,6 +330,19 @@ export const llmSourceFix: FixStrategy = {
       durationMs: Date.now() - started,
       fingerprint: issue.fingerprint,
     });
+    if (staticFinding && !result.edits.some((e) => isTestPath(e.path))) {
+      ctx.log('AI proposal for a static finding rejected: it must add or change a test that covers the fix.');
+      ctx.agent?.({
+        role: 'developer',
+        kind: 'llm',
+        status: 'rejected',
+        summary: 'Rejected: a static-finding repair must add or change a test.',
+        model: ctx.llm.model,
+        durationMs: Date.now() - started,
+        fingerprint: issue.fingerprint,
+      });
+      return [];
+    }
     const verdict = await review(ctx, issue, log, parsed.data.rationale, result.edits);
     if (!verdict.ok) {
       ctx.log(`AI proposal not applied: ${verdict.reason}`);

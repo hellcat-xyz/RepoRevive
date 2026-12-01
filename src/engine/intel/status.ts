@@ -37,6 +37,9 @@ export function finalFindingStatus(
     return rescans.get(path)!;
   };
   return findings.map((f) => {
+    // Findings tracked by a repair-loop issue are fixed exactly when a kept attempt targeted that issue.
+    if (f.issueFingerprint && kept.some((a) => a.fingerprint === f.issueFingerprint))
+      return { ...f, status: 'fixed' as const };
     if (f.rule === 'dependency/vulnerable' && f.package) {
       const fp = `vulnerable-dependency:${OSV_TO_ID[f.ecosystem ?? ''] ?? f.ecosystem}:${f.package}`;
       const fixed = kept.some((a) => a.fingerprint === fp && (a.project ?? '') === (f.project ?? ''));

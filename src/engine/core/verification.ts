@@ -1,4 +1,12 @@
-import type { Health, Issue, StepName, StepResult, VerificationResult } from './types';
+import type {
+  CheckResult,
+  CheckStatus,
+  Health,
+  Issue,
+  StepName,
+  StepResult,
+  VerificationResult,
+} from './types';
 import { STEP_NAMES } from './types';
 
 export const STEP_WEIGHTS: Record<StepName, number> = { install: 40, build: 30, test: 30 };
@@ -100,4 +108,45 @@ export function summarizeSteps(steps: Record<StepName, StepResult>) {
 export function uniqueIssues(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
   return issues.filter((i) => (seen.has(i.fingerprint) ? false : (seen.add(i.fingerprint), true)));
+}
+
+/** One additional check (type check, lint, vet) compared between baseline and final. */
+export interface CheckComparison {
+  id: string;
+  label: string;
+  command?: string;
+  baseline: CheckStatus | null;
+  final: CheckStatus | null;
+  /** Passed at baseline and did not pass at the end. Only a `passed` result counts as passing. */
+  regression: boolean;
+  /** Did not pass at baseline and passed at the end. */
+  improved: boolean;
+  logTail: string;
+}
+
+/**
+ * Pair baseline and final check results by id. Property: `regression` iff the baseline status is `passed` and the
+ * final status is anything else (a skipped, blocked or missing final check is never treated as passing).
+ */
+export function compareChecks(
+  baseline: readonly CheckResult[],
+  final: readonly CheckResult[],
+): CheckComparison[] {
+  const ids = [...new Set([...baseline.map((c) => c.id), ...final.map((c) => c.id)])];
+  return ids.map((id) => {
+    const b = baseline.find((c) => c.id === id) ?? null;
+    const f = final.find((c) => c.id === id) ?? null;
+    const before = b?.status ?? null;
+    const after = f?.status ?? null;
+    return {
+      id,
+      label: (f ?? b)!.label,
+      command: (f ?? b)!.command,
+      baseline: before,
+      final: after,
+      regression: before === 'passed' && after !== 'passed',
+      improved: before !== 'passed' && after === 'passed',
+      logTail: (f ?? b)!.logTail,
+    };
+  });
 }

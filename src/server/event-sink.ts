@@ -1,12 +1,12 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { EventSink, PipelineEvent } from '@/engine/core/ports';
+import type { EventSink, PipelineEvent, PipelineEventType } from '@/engine/core/ports';
 
 export const MAX_LINE_CHARS = 2000;
 export const MAX_LOG_EVENTS = 20_000;
 
 export interface StoredEvent {
   seq: number;
-  type: PipelineEvent['type'];
+  type: PipelineEventType;
   level: string;
   message: string;
   data: Record<string, unknown> | null;

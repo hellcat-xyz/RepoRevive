@@ -27,6 +27,10 @@ export interface GraphResult {
   /** file -> internal files it imports (for LLM neighbours). */
   edges: Map<string, Set<string>>;
   reverse: Map<string, Set<string>>;
+  /** file -> import specifier -> resolved repository file (JS/TS only). */
+  resolved: Map<string, Map<string, string>>;
+  /** Lower-cased path -> actual path, for letter-case repairs. */
+  byLowerPath: Map<string, string[]>;
 }
 
 const JS_EXTS = [
@@ -315,6 +319,7 @@ export function buildGraph(input: GraphInput): GraphResult {
 
   const edges = new Map<string, Set<string>>();
   const reverse = new Map<string, Set<string>>();
+  const resolvedSpecs = new Map<string, Map<string, string>>();
   const broken: BrokenImport[] = [];
   const crossPackage = new Set<string>();
   const importsByFile = new Map<string, string[]>();
@@ -466,6 +471,10 @@ export function buildGraph(input: GraphInput): GraphResult {
 
       if (target) {
         if (target !== f.path) addEdge(f.path, target);
+        if (JS_LIKE.has(f.language)) {
+          if (!resolvedSpecs.has(f.path)) resolvedSpecs.set(f.path, new Map());
+          resolvedSpecs.get(f.path)!.set(spec, target);
+        }
       } else if (mustExist && candidate !== null && !ignoredPath(candidate)) {
         // Only report when no file with that stem exists in any form (assets like .css included).
         broken.push({ file: f.path, line, spec, language: f.language, candidate });
@@ -709,5 +718,39 @@ export function buildGraph(input: GraphInput): GraphResult {
     broken,
     edges,
     reverse,
+    resolved: resolvedSpecs,
+    byLowerPath: lowerIndex(inventory.files.map((f) => f.path)),
   };
+}
+
+function lowerIndex(paths: string[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const p of paths) {
+    const k = p.toLowerCase();
+    m.set(k, [...(m.get(k) ?? []), p]);
+  }
+  return m;
+}
+
+const CASE_PROBES = ['', ...JS_EXTS, ...JS_INDEX.map((i) => `/${i}`)];
+
+/**
+ * A letter-case-only fix for a broken relative JS/TS import: the corrected specifier when exactly one existing
+ * file matches the import ignoring case (with the usual extension/index probing), else null.
+ */
+export function caseOnlyImportFix(
+  b: Pick<BrokenImport, 'file' | 'spec' | 'candidate' | 'language'>,
+  byLowerPath: Map<string, string[]>,
+): string | null {
+  if (!JS_LIKE.has(b.language) || !(b.spec.startsWith('./') || b.spec.startsWith('../'))) return null;
+  const matches = new Set<string>();
+  for (const probe of CASE_PROBES)
+    for (const p of byLowerPath.get((b.candidate + probe).toLowerCase()) ?? []) matches.add(`${p}\0${probe}`);
+  if (matches.size !== 1) return null;
+  const [actual, probe] = [...matches][0]!.split('\0') as [string, string];
+  const base = probe ? actual.slice(0, actual.length - probe.length) : actual;
+  let rel = posix.relative(dirOf(b.file) || '.', base);
+  if (!rel.startsWith('.')) rel = `./${rel}`;
+  // Keep the author's form: a trailing slash or extension the import did not use is not added.
+  return rel === b.spec ? null : rel;
 }

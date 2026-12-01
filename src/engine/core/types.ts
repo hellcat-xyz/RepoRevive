@@ -23,6 +23,32 @@ export interface StepResult {
   logTail: string;
 }
 
+/**
+ * Additional checks run at baseline and at the end (type check, lint, vet). They never decide whether a single
+ * fix is kept; a check that passed at baseline and does not pass at the end is reported as a regression.
+ */
+export type CheckStatus =
+  'passed' | 'failed' | 'timeout' | 'skipped' | 'blocked' | 'not-applicable' | 'not-verified';
+
+export interface CheckResult {
+  id: string;
+  label: string;
+  status: CheckStatus;
+  command?: string;
+  durationMs: number;
+  logTail: string;
+}
+
+export interface RuntimeProbeResult {
+  status: CheckStatus;
+  /** Why the probe did not run or what failed, in plain words. */
+  detail: string;
+  port?: number;
+  endpoints: { path: string; status: number | null }[];
+  durationMs: number;
+  logTail: string;
+}
+
 export interface VerificationResult {
   runtime: string;
   steps: Record<StepName, StepResult>;
@@ -68,6 +94,10 @@ export type IssueKind =
   | 'compile-error'
   | 'broken-reference'
   | 'vulnerable-dependency'
+  | 'broken-import'
+  | 'missing-export'
+  | 'code-defect'
+  | 'undocumented-env'
   | 'unknown';
 
 export type Severity = 'critical' | 'error' | 'warning' | 'info';

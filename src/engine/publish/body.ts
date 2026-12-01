@@ -120,6 +120,19 @@ export function buildPrBody(i: PrBodyInput): string {
     for (const lim of r.coverage.limitations) L.push(`- ${lim}`);
     L.push('');
   }
+  if (r.extraVerification?.length) {
+    L.push('**Additional checks** (reported only; they did not decide which changes were kept)');
+    for (const p of r.extraVerification) {
+      const where = p.project ? ` [${p.project}]` : '';
+      for (const c of p.checks)
+        L.push(
+          `- ${c.label}${where}: ${c.baseline ?? 'not run'} -> ${c.final ?? 'not run'}${c.regression ? ' (**regression**)' : ''}`,
+        );
+      if (p.runtimeProbe)
+        L.push(`- Runtime probe${where}: ${p.runtimeProbe.status}. ${redactSecrets(p.runtimeProbe.detail)}`);
+    }
+    L.push('');
+  }
   if (r.remainingIssues.length) {
     L.push('## Remaining issues', '');
     for (const x of r.remainingIssues.slice(0, 10)) L.push(`- ${x.title} (${x.step})`);

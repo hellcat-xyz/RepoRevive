@@ -1,3 +1,5 @@
+import type { FunctionInfo } from './symbols';
+
 /** Repository intelligence: inventory, architecture, findings, plan and agent records. */
 
 export type FindingCategory = 'bug' | 'dependency' | 'security' | 'secret' | 'configuration' | 'architecture';
@@ -32,7 +34,23 @@ export interface Finding {
   status: FindingStatus;
   /** Advisory ids for dependency findings. */
   references?: string[];
+  /** Repairability (see intel/repairability.ts); filled for every finding by the analysis. */
+  repairClass?: RepairClass;
+  risk?: 'low' | 'medium' | 'high';
+  requiredVerification?: string[];
+  humanReview?: boolean;
+  assurance?: Assurance;
+  /** Fingerprint of the repair-loop issue that tracks this finding (classes A and B). */
+  issueFingerprint?: string;
 }
+
+/**
+ * A: automatic, deterministic fix verified like any other. B: AI-assisted, only with a test suite, a new or changed
+ * test, and independent review. C: human intervention (security, secrets, low confidence, no safe fix).
+ */
+export type RepairClass = 'A' | 'B' | 'C';
+/** How strongly the evidence supports the finding. */
+export type Assurance = 'confirmed' | 'probable' | 'potential' | 'informational';
 
 export type FileClass =
   | 'source'
@@ -101,6 +119,23 @@ export interface Architecture {
   crossPackage: { from: string; to: string }[];
   /** Files whose imports were parsed. */
   parsedFiles: number;
+  /** Function-level facts (absent for reports created before 2.1). */
+  symbols?: SymbolSummary;
+}
+
+export interface SymbolSummary {
+  /** Files parsed with the TypeScript AST (JS/TS). */
+  astFiles: number;
+  /** Files read with the Python def/class line scanner (signatures only). */
+  lineScannedFiles: number;
+  functions: number;
+  classes: number;
+  exports: number;
+  asyncFunctions: number;
+  /** Functions per side-effect category seen in their bodies (calls, not proven behaviour). */
+  effects: Record<string, number>;
+  /** Exported and side-effecting functions first. */
+  topFunctions: FunctionInfo[];
 }
 
 export interface Coverage {
@@ -117,7 +152,8 @@ export interface Coverage {
   durationMs: number;
 }
 
-export type PlanAction = 'auto-repair' | 'human-review' | 'informational';
+/** ai-assisted = class B: AI proposal, new/changed test, independent review, sandbox verification. */
+export type PlanAction = 'auto-repair' | 'ai-assisted' | 'human-review' | 'informational';
 export type PlanRisk = 'low' | 'medium' | 'high';
 
 export interface PlanItem {
@@ -138,7 +174,7 @@ export interface PlanItem {
 
 export interface RepairPlan {
   items: PlanItem[];
-  summary: { autoRepair: number; humanReview: number; informational: number };
+  summary: { autoRepair: number; aiAssisted?: number; humanReview: number; informational: number };
 }
 
 export type AgentRole = 'intelligence' | 'bug-hunter' | 'planner' | 'developer' | 'reviewer' | 'verifier';

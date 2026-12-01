@@ -40,7 +40,8 @@ export async function afterJob(
     } catch {
       api = null;
     }
-    const changes: PublishChange[] = (outcome.workspace?.changes() ?? []).map((c) => ({
+    // The same root-relative list the patch is built from, so sub-project fixes are published too.
+    const changes: PublishChange[] = outcome.changes.map((c) => ({
       path: c.path,
       before: c.before,
       after: c.after,

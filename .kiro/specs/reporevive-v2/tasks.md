@@ -68,3 +68,7 @@ not executed (opt-in tests exist). `[ ]` not done.
 - [x] 10.2 Static site ecosystem: references scan, case-fix strategy, `VERIFIED_STATIC` labelling, tests, README and UI chip
 - [x] Vulnerable dependency strategies for npm and Python requirements (R10)
 - [x] PR body: repository analysis and findings section (R9 Pull request content, item 2)
+- [x] npm letter-case import repair (R11.1)
+- [x] Advertise Go and Java in the UI to match the README and the registered adapters (R11.2)
+- [x] Ecosystem hooks for additional checks and runtime start (R11.3)
+- [x] PR body: additional checks and runtime probe results in the Verification section (R11.4)

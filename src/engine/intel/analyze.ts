@@ -1,6 +1,9 @@
 import type { Workspace } from '../core/workspace';
 import { GitIgnore } from './gitignore';
-import { buildGraph, type GraphResult } from './graph';
+import { analyzeSymbols } from './cross-module';
+import { buildGraph, caseOnlyImportFix, type GraphResult } from './graph';
+import { classifyFinding } from './repairability';
+import type { FileSymbols } from './symbols';
 import { buildInventory, EXCLUDED_DIRS, GRAPH_LANGUAGES } from './inventory';
 import { installedDependencies } from './lockfiles';
 import { envExampleKeys, envReferences, scanDockerfile, scanSource, undocumentedEnvFinding } from './rules';
@@ -28,6 +31,18 @@ export interface AnalysisResult {
   intel: RepositoryIntel;
   inventory: Inventory;
   graph: GraphResult | null;
+  /** JS/TS symbols by repository path (deep analysis only). */
+  symbols: Map<string, FileSymbols>;
+}
+
+/** Attach the repairability classification; a broken import with a letter-case-only fix is class A. */
+function withRepairability(f: Finding, graph: GraphResult | null): Finding {
+  let caseOnlyImportFix_ = false;
+  if (f.rule === 'bug/broken-import' && graph) {
+    const b = graph.broken.find((x) => f.fingerprint === `bug/broken-import:${x.file}:${x.spec}`);
+    caseOnlyImportFix_ = !!b && caseOnlyImportFix(b, graph.byLowerPath) !== null;
+  }
+  return { ...f, ...classifyFinding(f, { caseOnlyImportFix: caseOnlyImportFix_ }) };
 }
 
 /** Package managers the existing ecosystem adapters execute. */
@@ -109,6 +124,7 @@ export async function analyzeRepository(ws: Workspace, opts: AnalyzeOptions): Pr
   }
 
   let graph: GraphResult | null = null;
+  let symbolFiles = new Map<string, FileSymbols>();
   if (opts.deep) {
     graph = buildGraph({ inventory, contents, gitignore });
 
@@ -136,6 +152,11 @@ export async function analyzeRepository(ws: Workspace, opts: AnalyzeOptions): Pr
         });
       }
     }
+    const symbols = analyzeSymbols(inventory, contents, graph, graph.architecture);
+    graph.architecture.symbols = symbols.summary;
+    symbolFiles = symbols.byFile;
+    findings.push(...symbols.findings.slice(0, 100));
+
     for (const cycle of graph.architecture.cycles.slice(0, 5)) {
       findings.push({
         fingerprint: `architecture/circular-dependency:${cycle.join('|').slice(0, 300)}`,
@@ -255,7 +276,8 @@ export async function analyzeRepository(ws: Workspace, opts: AnalyzeOptions): Pr
   };
 
   const unique = new Map<string, Finding>();
-  for (const f of findings) if (!unique.has(f.fingerprint)) unique.set(f.fingerprint, f);
+  for (const f of findings)
+    if (!unique.has(f.fingerprint)) unique.set(f.fingerprint, withRepairability(f, graph));
   const sorted = [...unique.values()]
     .sort(
       (a, b) =>
@@ -296,6 +318,7 @@ export async function analyzeRepository(ws: Workspace, opts: AnalyzeOptions): Pr
     },
     inventory,
     graph,
+    symbols: symbolFiles,
   };
 }
 

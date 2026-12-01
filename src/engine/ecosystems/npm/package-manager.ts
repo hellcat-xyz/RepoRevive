@@ -86,13 +86,15 @@ export function installCommand(c: PackageManagerChoice): string[] | null {
 }
 
 /** Run a package script with the chosen manager. */
-export function runScriptCommand(c: PackageManagerChoice, script: 'build' | 'test'): string[] {
+export type ScriptName = 'build' | 'test' | 'lint' | 'typecheck' | 'type-check' | 'start';
+
+export function runScriptCommand(c: PackageManagerChoice, script: ScriptName): string[] {
   if (c.manager === 'pnpm') return ['sh', '-c', `${PM_DIR}/node_modules/.bin/pnpm run ${script}`];
   if (c.manager === 'yarn')
     return c.berry
       ? ['sh', '-c', `node ${PM_DIR}/node_modules/@yarnpkg/cli-dist/bin/yarn.js run ${script}`]
       : ['sh', '-c', `${PM_DIR}/node_modules/.bin/yarn run ${script}`];
-  return script === 'build' ? ['npm', 'run', 'build'] : ['npm', 'test'];
+  return script === 'test' ? ['npm', 'test'] : ['npm', 'run', script];
 }
 
 export const PM_ENV = {

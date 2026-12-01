@@ -182,6 +182,26 @@ export const ISSUE_EXPLANATIONS: Record<IssueKind, { cause: string; advice: stri
     advice:
       'Upgrade to a fixed release. RepoRevive only applies upgrades within the installed major version and verifies them; major upgrades need human review.',
   },
+  'broken-import': {
+    cause:
+      'A relative import points at a file that does not exist at that exact path. Letter case matters on Linux and in CI, so code that works on Windows or macOS can fail there.',
+    advice:
+      'Point the import at the existing file. RepoRevive rewrites it automatically only when the only difference is letter case.',
+  },
+  'missing-export': {
+    cause: 'A module imports a name that the target module does not export, usually after a rename.',
+    advice: 'Import an existing export or export the name from the target module.',
+  },
+  'code-defect': {
+    cause:
+      'A precise static rule matched a known defect pattern (for example an async callback passed to forEach, or a mutable default argument).',
+    advice:
+      'Fix the pattern and add a test that shows the behaviour. RepoRevive only lets the AI attempt this with a test suite, a new or changed test, and an independent review.',
+  },
+  'undocumented-env': {
+    cause: 'Code reads environment variables that the committed example environment file does not list.',
+    advice: 'Document each variable in the example file with a placeholder value.',
+  },
   unknown: {
     cause: 'The step failed with an error that no built-in rule recognises.',
     advice:

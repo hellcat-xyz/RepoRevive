@@ -17,6 +17,7 @@ import { DEP_SECTIONS, parseManifest } from './ecosystems/npm/manifest';
 import { ISSUE_EXPLANATIONS } from './explanations';
 import type { LlmUsage } from './core/ports';
 import type { AgentRunRecord, RepositoryIntel } from './intel/types';
+import type { ProjectExtraVerification } from './extra-verification';
 
 export interface StepSummary {
   status: StepResult['status'];
@@ -106,6 +107,8 @@ export interface ResurrectionReport {
   error?: { code: string; message: string };
   /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
   intel?: ReportIntel;
+  /** Additional checks and the runtime probe (RepoRevive 2.1). Absent when none ran. */
+  extraVerification?: ProjectExtraVerification[];
 }
 
 export interface ReportIntel extends RepositoryIntel {
@@ -389,6 +392,12 @@ export function buildReport(input: BuildReportInput): ResurrectionReport {
 }
 
 const STATUS_ICON: Record<string, string> = { passed: '✅', failed: '❌', timeout: '⏱️', skipped: '⏭️' };
+const CHECK_ICON: Record<string, string> = {
+  ...STATUS_ICON,
+  blocked: '⛔',
+  'not-applicable': '➖',
+  'not-verified': '❔',
+};
 
 export function reportToMarkdown(r: ResurrectionReport): string {
   const L: string[] = [];
@@ -431,6 +440,34 @@ export function reportToMarkdown(r: ResurrectionReport): string {
     );
     for (const lim of r.coverage.limitations) L.push(`- ${lim}`);
     L.push('');
+  }
+
+  if (r.extraVerification?.length) {
+    const cell = (s: string | null) => (s ? `${CHECK_ICON[s] ?? ''} ${s}`.trim() : '-');
+    L.push(
+      '## Additional checks',
+      '',
+      'Type check, lint and vet results are reported here; they did not decide whether a fix was kept. A skipped, blocked or not-run check is not a pass.',
+      '',
+      '| Project | Check | Baseline | Final | |',
+      '|---|---|---|---|---|',
+    );
+    for (const p of r.extraVerification)
+      for (const c of p.checks)
+        L.push(
+          `| ${p.project || '(root)'} | ${c.label} | ${cell(c.baseline)} | ${cell(c.final)} | ${c.regression ? '**regression**' : c.improved ? 'improved' : ''} |`,
+        );
+    L.push('');
+    const probes = r.extraVerification.filter((p) => p.runtimeProbe);
+    if (probes.length) {
+      L.push('### Runtime probe', '');
+      for (const p of probes) {
+        const pr = p.runtimeProbe!;
+        L.push(`- ${p.project || '(root)'}: ${cell(pr.status)}. ${pr.detail}`);
+        for (const e of pr.endpoints) L.push(`  - GET \`${e.path}\` → ${e.status ?? 'no response'}`);
+      }
+      L.push('');
+    }
   }
 
   if (r.rootCauses.length) {

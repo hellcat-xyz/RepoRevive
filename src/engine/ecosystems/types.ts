@@ -160,4 +160,15 @@ untime. */
     ws: Workspace,
   ): Promise<{ command: string[]; lockfile: string; extraFiles?: string[] } | null>;
   strategies: FixStrategy[];
+  /** Additional checks (type check, lint, vet) run at baseline and at the end. Optional. */
+  checks?(ws: Workspace, runtime: RuntimeSelection, timeoutMs: number): Promise<CheckPlan[]>;
+  /** Shell-safe start command for the runtime probe (fixed templates only), or null when the project cannot be started. */
+  runtimeStart?(ws: Workspace): Promise<string | null>;
+}
+
+export interface CheckPlan {
+  id: string;
+  label: string;
+  command: string[];
+  timeoutMs: number;
 }

@@ -269,6 +269,10 @@ export const goEcosystem: Ecosystem = {
     return selectGoRuntime({ goVersionFile: g.goVersionFile, mod: g.mod, work: g.work });
   },
 
+  async checks(_ws, _rt, timeoutMs) {
+    return [{ id: 'vet', label: 'go vet ./...', command: ['go', 'vet', './...'], timeoutMs }];
+  },
+
   async plan(ws, _rt, timeouts: Record<StepName, number>): Promise<StepPlan[]> {
     const files = await walkFiles(ws);
     return [

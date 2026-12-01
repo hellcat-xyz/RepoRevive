@@ -6,6 +6,7 @@ import type { AttemptRecord, StepName } from '@/engine/core/types';
 import type { ResurrectionReport } from '@/engine/report';
 import { HEALTH_META } from '@/lib/health';
 import { DiffViewer } from './DiffViewer';
+import { ExtraChecksPanel } from './ExtraChecksPanel';
 
 const STEPS: StepName[] = ['install', 'build', 'test'];
 
@@ -73,11 +74,13 @@ export function Dashboard({
   report,
   attempts,
   hasPatch,
+  publishMode = 'PATCH_ONLY',
 }: {
   id: string;
   report: ResurrectionReport;
   attempts: AttemptRecord[];
   hasPatch: boolean;
+  publishMode?: string;
 }) {
   const [patch, setPatch] = useState<string | null>(null);
   const [loadingPatch, setLoadingPatch] = useState(false);
@@ -153,11 +156,19 @@ export function Dashboard({
         </div>
         {hasPatch && (
           <p className="mt-3 font-mono text-xs text-zinc-500">
-            Apply locally: <span className="text-zinc-300">git apply {patchName}</span> · Nothing was pushed
-            to GitHub.
+            Apply locally: <span className="text-zinc-300">git apply {patchName}</span> ·{' '}
+            {publishMode === 'PATCH_ONLY'
+              ? 'Patch only: nothing was pushed to GitHub.'
+              : 'Pull request status is shown in the publishing panel.'}
           </p>
         )}
       </motion.section>
+
+      {report.extraVerification && report.extraVerification.length > 0 && (
+        <Section title="Additional checks" eyebrow="Verification" delay={0.03}>
+          <ExtraChecksPanel results={report.extraVerification} />
+        </Section>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="Vital signs: before and after" eyebrow="Verification" delay={0.05}>

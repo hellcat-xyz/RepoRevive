@@ -76,8 +76,23 @@ guard that refuses symlinks and `..`; repository code is never executed outside 
   (limits, size, binary), languages that are only inventoried, ecosystems that were detected but not executed, and
   whether the vulnerability check ran (`checked`, `failed`, `disabled`, `no-lockfile-versions`).
 - **Repair plan**: a deterministic planner orders baseline issues and findings (install → build → test, then
-  severity; security upgrades last), groups by root cause, and marks each item `automatic`, `human review` or
-  `informational`. Security, secrets and authentication code are always human review.
+  severity; security upgrades last), groups by root cause, and marks each item `automatic`, `AI-assisted`,
+  `human review` or `informational`. Security, secrets and authentication code are always human review.
+- **Repairability classes** (every finding carries `repairClass`, `risk`, `requiredVerification`, `humanReview` and an
+  `assurance` level: confirmed, probable, potential or informational):
+  - **A, automatic**: letter-case-only broken JS/TS imports (only the import specifier is rewritten, then the
+    project is re-verified in the sandbox), env variables read in code but missing from the committed example file
+    (added with empty values; checked statically, nothing executed), and same-major vulnerable dependency upgrades.
+  - **B, AI-assisted**: other broken imports, named imports of a missing export, async `forEach` callbacks and Python
+    mutable default arguments. The AI developer is asked only when `LLM_API_KEY` is set, the project has a passing
+    test suite, the proposal adds or changes a test file, and the independent reviewer approves. The finding must be
+    gone on re-scan and nothing that passed may regress.
+  - **C, human**: security patterns, secrets, low-confidence and architecture findings. They are never edited.
+- **Symbol facts** (JS/TS through the TypeScript AST, Python through a `def`/`class` line scanner): exported names,
+  functions, classes and methods with parameters, `async`, called functions, `throw`, and side-effect categories seen
+  in the body (filesystem, network, database, process, env, logging). These are syntax facts, not proven behaviour.
+  Cross-module checks: named import of a name the target does not export (only when its export list is complete),
+  `fetch('/api/...')` to no Next.js route, and `prisma.<model>` missing from `schema.prisma`.
 - **Agents**: every step is recorded as an agent run and shown live: intelligence, bug hunter and planner
   (deterministic rules), developer and reviewer (AI model, only when `LLM_API_KEY` is set) and verifier (sandbox).
   The reviewer is a separate model call that sees the generated diff, not the developer's claims as proof; a
@@ -113,6 +128,19 @@ The report separates _what ran_ from the health score. `coverage.level` is `full
 `REVIVED` but is never described as functionally tested. Python's build step is a byte-compile syntax check, not a
 package build; packaging is exercised by the install step (`pip install -e .`). Verification runs in RepoRevive's
 sandbox; it is not a GitHub Actions run.
+
+**Additional checks.** Where a project defines them, RepoRevive also runs a type check (`typecheck`/`type-check`
+script, or `tsc --noEmit` when TypeScript is a dependency), the `lint` script, and `go vet ./...`, at baseline and at
+the end, with network off. They are reported next to install/build/test with explicit statuses (`passed`, `failed`,
+`timeout`, `blocked`, `not-applicable`, ...) and never decide whether a fix is kept. A check that passed at baseline
+and does not pass at the end is reported as a regression in the report, the dashboard and the pull request.
+
+**Runtime probe (optional, `RUNTIME_VERIFICATION=true`).** For Node.js projects with a `start` script, after the final
+verification RepoRevive starts the app inside the sandbox with network `none`, waits up to
+`RUNTIME_STARTUP_SECONDS` for it to answer on port 3000, 8080, 5000, 8000 or 4000 (from inside the same container),
+sends one GET to `/` and to up to nine discovered static GET routes, then stops it. Any 5xx or missing answer is a
+failure. The probe is reported only: it does not change health or acceptance. Apps that need a database or other
+external services will not start, because no service containers are provided.
 
 ## Running locally
 
@@ -297,5 +325,8 @@ failure scenarios.
 - Yarn Berry/pnpm install use tools fetched into the job cache at install time.
 - CI fixes are verified statically; GitHub Actions is not executed.
 - Tests that need network or external services fail in the sandbox by design.
+- Not implemented: Playwright/browser tests, database service containers for integration tests, and runtime probes
+  for Python, Go, Rust and Java apps. The runtime probe only sends GET requests and never authenticates.
+- The undocumented-env repair lists at most the first 20 variables named in the finding.
 - Dev-only advisories remain in `vitest@3` (dev server) and the `prisma` CLI's config loader; they do not ship
   in the runtime. Upgrading to Vitest 4 is blocked by an npm 10.9 resolver crash.

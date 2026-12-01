@@ -47,6 +47,11 @@ const EnvSchema = z.object({
   ANALYSIS_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(1800).default(120),
   /** Vulnerability database used on the host: osv (api.osv.dev) or off. */
   VULN_DB: z.enum(['osv', 'off']).default('osv'),
+  /** Start the app in the sandbox and probe it over localhost after the final verification (Node.js start script). */
+  RUNTIME_VERIFICATION: bool,
+  RUNTIME_STARTUP_SECONDS: z.coerce.number().int().min(5).max(600).default(60),
+  /** Seconds a stopping worker waits for running jobs before handing them back for recovery. */
+  WORKER_SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
   // GitHub App (user-to-server OAuth) for sign-in and pull requests. All optional; the feature is off unless all are set.
   GITHUB_APP_CLIENT_ID: blankToUndefined(z.string()),
   GITHUB_APP_CLIENT_SECRET: blankToUndefined(z.string()),
@@ -128,6 +133,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       timeBudgetMs: e.ANALYSIS_TIMEOUT_SECONDS * 1000,
     },
     vulnDb: e.VULN_DB,
+    runtimeVerification: {
+      enabled: e.RUNTIME_VERIFICATION,
+      startupTimeoutMs: e.RUNTIME_STARTUP_SECONDS * 1000,
+    },
+    shutdownGraceMs: e.WORKER_SHUTDOWN_GRACE_SECONDS * 1000,
     sandbox: { memory: e.SANDBOX_MEMORY, cpus: e.SANDBOX_CPUS, pidsLimit: e.SANDBOX_PIDS_LIMIT },
     cloneTimeoutMs: e.CLONE_TIMEOUT_SECONDS * 1000,
     timeouts: {

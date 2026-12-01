@@ -165,6 +165,14 @@ export function useResurrection(id: string) {
               }));
               void loadSnapshot().catch(() => undefined);
               break;
+            case 'issue':
+              // Issues arrive with the snapshot (report and plan); the terminal shows them as log lines.
+              break;
+            default: {
+              // Compile-time guard: a new event type must be handled here.
+              const unhandled: never = e.type;
+              void unhandled;
+            }
           }
         };
         es.addEventListener('end', () => {

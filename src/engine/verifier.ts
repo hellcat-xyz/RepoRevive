@@ -2,12 +2,24 @@ import { assertSafeCommand } from './core/command';
 import { ResurrectionError } from './core/errors';
 import { imageFamily, isAllowedImage } from './core/images';
 import type { EventSink, Sandbox } from './core/ports';
-import type { Issue, RuntimeSelection, StepName, StepResult, VerificationResult } from './core/types';
+import type {
+  CheckResult,
+  Issue,
+  RuntimeProbeResult,
+  RuntimeSelection,
+  StepName,
+  StepResult,
+  VerificationResult,
+} from './core/types';
 import { STEP_NAMES } from './core/types';
 import { scoreSteps, uniqueIssues } from './core/verification';
 import { redactSecrets } from './intel/secrets';
 import type { Workspace } from './core/workspace';
 import type { Ecosystem } from './ecosystems/types';
+import { parseProbe, PROBE_SCRIPT, probeCommand } from './runtime-probe';
+
+const displayOf = (command: string[]) =>
+  command[0] === 'sh' ? command.slice(2).join(' ') : command.join(' ');
 
 export interface VerifierOptions {
   timeouts: Record<StepName, number>;
@@ -146,6 +158,128 @@ export class Verifier {
     };
   }
 
+  /**
+   * Additional checks (type check, lint, vet) on the current workspace state, after `verify` installed the
+   * dependencies. They never decide whether a fix is kept. A check cannot run when install did not pass (`blocked`).
+   */
+  async runChecks(v: Pick<VerificationResult, 'steps'>): Promise<CheckResult[]> {
+    if (!this.eco.checks) return [];
+    const runtime = await this.runtime();
+    const plans = await this.eco.checks(this.ws, runtime, this.opts.timeouts.build);
+    const out: CheckResult[] = [];
+    for (const c of plans) {
+      assertSafeCommand(c.command);
+      const display = displayOf(c.command);
+      if (v.steps.install.status !== 'passed') {
+        out.push({
+          id: c.id,
+          label: c.label,
+          status: 'blocked',
+          command: display,
+          durationMs: 0,
+          logTail: 'Not run: dependencies were not installed.',
+        });
+        continue;
+      }
+      const res = await this.exec('verify', c.label, c.command, this.checkNetwork(), c.timeoutMs, runtime);
+      const status = res.timedOut ? 'timeout' : res.exitCode === 0 ? 'passed' : 'failed';
+      this.sink.emit({
+        type: 'log',
+        level: status === 'passed' ? 'success' : 'warn',
+        message: `${c.label} ${status}${status === 'failed' ? ` (exit ${res.exitCode})` : ''}`,
+        source: 'verify',
+      });
+      out.push({
+        id: c.id,
+        label: c.label,
+        status,
+        command: display,
+        durationMs: res.durationMs,
+        logTail: redactSecrets(res.output).split(/\r?\n/).slice(-60).join('\n'),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Runtime probe: start the application inside the sandbox (network none), GET each path over 127.0.0.1 from
+   * inside the same container, then stop it. Never affects acceptance of fixes. `paths` are re-validated.
+   */
+  async probeRuntime(
+    v: Pick<VerificationResult, 'steps'>,
+    paths: string[],
+    startupTimeoutMs: number,
+  ): Promise<RuntimeProbeResult> {
+    const notRun = (status: RuntimeProbeResult['status'], detail: string): RuntimeProbeResult => ({
+      status,
+      detail,
+      endpoints: [],
+      durationMs: 0,
+      logTail: '',
+    });
+    const start = this.eco.runtimeStart ? await this.eco.runtimeStart(this.ws) : null;
+    if (!start) return notRun('not-applicable', 'The project has no start script, so it cannot be started.');
+    if (v.steps.install.status !== 'passed')
+      return notRun('blocked', 'Not run: dependencies were not installed.');
+    if (v.steps.build.status === 'failed' || v.steps.build.status === 'timeout')
+      return notRun('blocked', 'Not run: the build did not pass.');
+    const runtime = await this.runtime();
+    let command: string[];
+    try {
+      command = assertSafeCommand(probeCommand(start, startupTimeoutMs, paths));
+    } catch (err) {
+      return notRun('not-applicable', err instanceof Error ? err.message : String(err));
+    }
+    const timeoutMs = startupTimeoutMs + 6_000 * (paths.length + 1) + 15_000;
+    const res = await this.exec('verify', 'runtime probe', command, 'none', timeoutMs, runtime, {
+      RR_PROBE: PROBE_SCRIPT,
+    });
+    const result = parseProbe(redactSecrets(res.output), res.exitCode, res.timedOut, res.durationMs);
+    this.sink.emit({
+      type: 'log',
+      level: result.status === 'passed' ? 'success' : 'warn',
+      message: `Runtime probe ${result.status}: ${result.detail}`,
+      source: 'verify',
+    });
+    return result;
+  }
+
+  private checkNetwork(): 'none' | 'bridge' {
+    return this.opts.networkForBuild ? 'bridge' : 'none';
+  }
+
+  private async exec(
+    source: 'verify',
+    label: string,
+    command: string[],
+    network: 'none' | 'bridge',
+    timeoutMs: number,
+    runtime: RuntimeSelection,
+    extraEnv: Record<string, string> = {},
+  ) {
+    this.sink.emit({
+      type: 'log',
+      level: 'info',
+      message: `$ ${label === 'runtime probe' ? 'start the app and probe it on 127.0.0.1' : displayOf(command)}   (${runtime.label}, network: ${network})`,
+      source,
+    });
+    const res = await this.sandbox.run(
+      {
+        image: runtime.image,
+        command,
+        workdir: this.ws.root,
+        cacheDir: this.opts.cacheDir,
+        network,
+        timeoutMs,
+        env: { ...this.opts.env, ...this.eco.sandboxEnv(runtime), ...extraEnv },
+        label: label === 'runtime probe' ? 'probe' : 'check',
+      },
+      (line) => this.sink.emit({ type: 'log', level: 'debug', message: line, source }),
+    );
+    await this.ws.restoreTracked();
+    return res;
+  }
+
   private async runStep(
     step: StepName,
     command: string[],
@@ -153,7 +287,7 @@ export class Verifier {
     timeoutMs: number,
     runtime: RuntimeSelection,
   ): Promise<StepResult> {
-    const display = command[0] === 'sh' ? command.slice(2).join(' ') : command.join(' ');
+    const display = displayOf(command);
     this.sink.emit({
       type: 'log',
       level: 'info',

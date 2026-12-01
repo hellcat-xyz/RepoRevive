@@ -6,6 +6,8 @@ import { ResurrectionPipeline } from '@/engine/pipeline';
 import { toSnapshot } from '@/server/api';
 import { DbEventSink } from '@/server/event-sink';
 import { claimNextJob, createJob, failStaleJobs, PrismaJobReporter, recoverStaleJobs } from '@/server/jobs';
+import { loadConfig } from '@/server/config';
+import { pipelineConfigFor } from '@/server/job-config';
 import { fakeClock, FakeRegistry, FakeSandbox, makeRepo } from '../helpers/fake-world';
 
 /**
@@ -147,5 +149,71 @@ describe.runIf(enabled)('database-backed pipeline', () => {
     row = await db.resurrection.findUniqueOrThrow({ where: { id: job.id } });
     expect(row.status).toBe('FAILED');
     expect(row.errorCode).toBe('WORKER_INTERRUPTED');
+  });
+
+  it('persists explicit job settings, keeps them across a restart, and cancels a stale job with a pending cancel', async () => {
+    const job = await createJob(db, {
+      repoUrl: 'https://github.com/o/settings',
+      owner: 'o',
+      name: 'settings',
+      clientIp: null,
+      publishMode: 'REVIEW_PR',
+      allowForkPublish: true,
+      allowPartialPublish: true,
+      deepAnalysis: false,
+      autoRepair: true,
+    });
+    const settings = {
+      publishMode: 'REVIEW_PR',
+      allowForkPublish: true,
+      allowPartialPublish: true,
+      deepAnalysis: false,
+      autoRepair: true,
+    };
+    expect(await db.resurrection.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject(settings);
+
+    // Interrupted run with derived results: a restart clears them but never the user's settings.
+    await db.resurrection.update({
+      where: { id: job.id },
+      data: {
+        status: 'VERIFYING',
+        lockedBy: 'dead-worker',
+        lockedAt: new Date(Date.now() - 3_600_000),
+        errorCode: 'X',
+        patch: 'diff',
+        baseline: { score: 10 },
+      },
+    });
+    await recoverStaleJobs(db, 60_000);
+    const restarted = await db.resurrection.findUniqueOrThrow({ where: { id: job.id } });
+    expect(restarted).toMatchObject({
+      ...settings,
+      status: 'QUEUED',
+      errorCode: null,
+      patch: null,
+      baseline: null,
+    });
+    expect(
+      pipelineConfigFor(restarted, loadConfig({ DATABASE_URL: 'postgresql://x@localhost/db' })),
+    ).toMatchObject({
+      deepAnalysis: false,
+      autoRepair: true,
+    });
+
+    await db.resurrection.update({
+      where: { id: job.id },
+      data: {
+        status: 'REPAIRING',
+        lockedBy: 'dead-worker',
+        lockedAt: new Date(Date.now() - 3_600_000),
+        cancelRequested: true,
+      },
+    });
+    const r = await recoverStaleJobs(db, 60_000);
+    expect(r.cancelled).toBeGreaterThanOrEqual(1);
+    expect(await db.resurrection.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({
+      status: 'CANCELLED',
+      lockedBy: null,
+    });
   });
 });

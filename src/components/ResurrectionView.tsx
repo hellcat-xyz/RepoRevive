@@ -228,7 +228,13 @@ export function ResurrectionView({ id }: { id: string }) {
         {/* final dashboard */}
         {r.finished && snap?.report && (
           <div className="mt-10">
-            <Dashboard id={id} report={snap.report} attempts={snap.attempts} hasPatch={snap.hasPatch} />
+            <Dashboard
+              id={id}
+              report={snap.report}
+              attempts={snap.attempts}
+              hasPatch={snap.hasPatch}
+              publishMode={snap.publishMode}
+            />
             <IntelReport report={snap.report} />
           </div>
         )}

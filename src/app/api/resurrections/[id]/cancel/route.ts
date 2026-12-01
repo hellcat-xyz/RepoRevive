@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import { isTerminal } from '@/engine/core/state';
 import { jsonError, validJobId } from '@/server/api';
 import { canMutate, currentUser, forbiddenOrigin, sameOrigin } from '@/server/auth';
 import { prisma } from '@/server/db';
@@ -20,13 +21,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!sameOrigin(req)) return forbiddenOrigin();
     if (!canMutate(job, await currentUser(req))) return jsonError(404, 'NOT_FOUND', 'No such resurrection.');
   }
-  if (job.status === 'QUEUED') {
-    // Not picked up yet: cancel directly (a worker only claims QUEUED jobs).
-    await prisma.resurrection.updateMany({
-      where: { id, status: 'QUEUED', lockedBy: null },
-      data: { status: 'CANCELLED', health: 'UNRECOVERABLE', cancelRequested: true, finishedAt: new Date() },
-    });
-  } else {
+  if (isTerminal(job.status)) return NextResponse.json({ ok: true, status: job.status });
+  // Not picked up yet: cancel directly (a worker only claims QUEUED jobs without a lock).
+  const direct = await prisma.resurrection.updateMany({
+    where: { id, status: 'QUEUED', lockedBy: null },
+    data: { status: 'CANCELLED', health: 'UNRECOVERABLE', cancelRequested: true, finishedAt: new Date() },
+  });
+  if (direct.count === 0) {
+    // Claimed or running: the worker checks this flag between steps and stops the job.
     await prisma.resurrection.update({ where: { id }, data: { cancelRequested: true } });
   }
   return NextResponse.json({ ok: true });

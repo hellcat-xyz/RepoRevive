@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { z } from 'zod';
 import { ResurrectionError } from '@/engine/core/errors';
 import { parseGitHubUrl } from '@/lib/github';
+import { CreateResurrectionSchema, settingsErrors } from '@/lib/job-settings';
 import { jsonError, toSummary } from '@/server/api';
 import { currentUser, forbiddenOrigin, sameOrigin } from '@/server/auth';
 import { config } from '@/server/config';
@@ -12,18 +12,6 @@ import { clientIp, RateLimiter } from '@/server/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const BodySchema = z.object({
-  url: z.string().min(1).max(300),
-  /** Defaults to PATCH_ONLY. Publishing requires a signed-in GitHub user. */
-  publishMode: z.enum(['PATCH_ONLY', 'REVIEW_PR', 'AUTO_PR']).default('PATCH_ONLY'),
-  allowFork: z.boolean().default(false),
-  allowPartial: z.boolean().default(false),
-  /** Architecture graph, security rules and vulnerability lookups. */
-  deepAnalysis: z.boolean().default(true),
-  /** Apply and verify fixes; false = analysis only. */
-  autoRepair: z.boolean().default(true),
-});
 
 const globalForLimiter = globalThis as unknown as { rrLimiter?: RateLimiter };
 
@@ -47,13 +35,14 @@ export async function POST(req: NextRequest) {
   } catch {
     return jsonError(400, 'INVALID_BODY', 'Expected a JSON body.');
   }
-  const parsedBody = BodySchema.safeParse(body);
-  if (!parsedBody.success)
-    return jsonError(
-      400,
-      'INVALID_BODY',
-      'Expected { "url": string, publishMode?: PATCH_ONLY | REVIEW_PR | AUTO_PR }.',
+  const parsedBody = CreateResurrectionSchema.safeParse(body);
+  if (!parsedBody.success) {
+    const details = settingsErrors(parsedBody.error);
+    return NextResponse.json(
+      { error: { code: 'INVALID_BODY', message: details.map((d) => d.message).join(' '), details } },
+      { status: 400 },
     );
+  }
   const user = await currentUser(req);
   const wantsPublish = parsedBody.data.publishMode !== 'PATCH_ONLY';
   if (wantsPublish) {

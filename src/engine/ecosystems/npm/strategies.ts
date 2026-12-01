@@ -17,6 +17,7 @@ import {
   supportedAtMost,
   DEFAULT_NODE_MAJOR,
 } from './runtime';
+import { npmImportCaseFix } from './import-strategies';
 import { npmVulnerableDependency } from './security-strategies';
 import { upstreamRefPin } from './upstream-strategies';
 import { eraMatchedVersion, rangeLike } from './versions';
@@ -361,4 +362,5 @@ export const npmStrategies: FixStrategy[] = [
   pinTypes,
   replaceNodeSass,
   npmVulnerableDependency,
+  npmImportCaseFix,
 ];

@@ -5,6 +5,7 @@ import { SEVERITY_META } from './FindingsPanel';
 
 const ACTION: Record<RepairPlan['items'][number]['action'], { label: string; className: string }> = {
   'auto-repair': { label: 'automatic', className: 'text-pulse' },
+  'ai-assisted': { label: 'AI + test + review', className: 'text-spirit-300' },
   'human-review': { label: 'human review', className: 'text-candle' },
   informational: { label: 'info', className: 'text-dust' },
 };
@@ -25,8 +26,8 @@ export function PlanPanel({ plan }: { plan: RepairPlan }) {
           Repair plan
         </h2>
         <span className="font-mono text-[11px] text-dust">
-          {plan.summary.autoRepair} auto · {plan.summary.humanReview} review · {plan.summary.informational}{' '}
-          info
+          {plan.summary.autoRepair} auto · {plan.summary.aiAssisted ?? 0} AI-assisted ·{' '}
+          {plan.summary.humanReview} review · {plan.summary.informational} info
         </span>
       </div>
       <ol className="-mr-2 max-h-[520px] space-y-1.5 overflow-y-auto pr-2">

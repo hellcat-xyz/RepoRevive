@@ -158,6 +158,26 @@ export type PipelineEvent =
   | { type: 'agent'; agent: AgentRunRecord; message: string }
   | { type: 'done'; health: Health; message: string };
 
+/** Every pipeline event name. The compile-time checks below keep this list and the union identical. */
+export const PIPELINE_EVENT_TYPES = [
+  'stage',
+  'status',
+  'log',
+  'heartbeat',
+  'issue',
+  'attempt',
+  'intel',
+  'agent',
+  'done',
+] as const;
+export type PipelineEventType = (typeof PIPELINE_EVENT_TYPES)[number];
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+export const PIPELINE_EVENT_TYPES_MATCH: Exact<PipelineEventType, PipelineEvent['type']> = true;
+
+/** Events written outside the pipeline (host-side publication steps). */
+export const HOST_EVENT_TYPES = ['publication'] as const;
+export type StoredEventType = PipelineEventType | (typeof HOST_EVENT_TYPES)[number];
+
 export interface EventSink {
   emit(event: PipelineEvent): void;
   flush?(): Promise<void>;

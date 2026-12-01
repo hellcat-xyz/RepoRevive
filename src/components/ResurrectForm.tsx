@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState } from 'react';
 import { SUPPORTED_ECOSYSTEMS } from '@/lib/ecosystems';
 import { parseGitHubUrl } from '@/lib/github';
+import { JOB_SETTING_DEFAULTS } from '@/lib/job-settings';
 import { JobOptions, type JobOptionsValue } from './JobOptions';
 import { PublishOptions, type PublishChoice } from './PublishOptions';
 import { useGithub } from './useGithub';
@@ -24,13 +25,18 @@ export function ResurrectForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const github = useGithub();
   const [publish, setPublish] = useState<PublishChoice>({
-    mode: 'PATCH_ONLY',
-    allowFork: false,
-    allowPartial: false,
+    mode: JOB_SETTING_DEFAULTS.publishMode,
+    allowFork: JOB_SETTING_DEFAULTS.allowFork,
+    allowPartial: JOB_SETTING_DEFAULTS.allowPartial,
   });
-  const [options, setOptions] = useState<JobOptionsValue>({ deepAnalysis: true, autoRepair: true });
+  const [options, setOptions] = useState<JobOptionsValue>({
+    deepAnalysis: JOB_SETTING_DEFAULTS.deepAnalysis,
+    autoRepair: JOB_SETTING_DEFAULTS.autoRepair,
+  });
   const needsGithub = publish.mode !== 'PATCH_ONLY';
   const blocked = needsGithub && !github.status.connected;
+  // Mirrors the server rule: a pull request needs automatic repair, otherwise nothing is published.
+  const contradictory = needsGithub && !options.autoRepair;
 
   const parsed = useMemo(() => parseGitHubUrl(url), [url]);
   const clientError = touched && url.trim() && !parsed.ok ? parsed.error : null;
@@ -41,6 +47,10 @@ export function ResurrectForm() {
     setTouched(true);
     setServerError(null);
     if (!parsed.ok) return;
+    if (contradictory) {
+      setServerError('Turn on automatic repair to create a pull request, or choose Patch only.');
+      return;
+    }
     if (blocked) {
       setServerError('Connect GitHub first, or choose Patch only.');
       return;
@@ -175,7 +185,7 @@ export function ResurrectForm() {
               exit={{ opacity: 0 }}
               className="flex flex-wrap items-center gap-2 text-dust"
             >
-              <span>Public Node.js, Python or Rust repositories. Try</span>
+              <span>Public {SUPPORTED_ECOSYSTEMS.map((e) => e.name).join(', ')} repositories. Try</span>
               {EXAMPLES.map((ex) => (
                 <button
                   key={ex}

@@ -1,3 +1,4 @@
+import type { StoredEventType } from '@/engine/core/ports';
 import type { AttemptRecord, Health, JobStatus, StageName } from '@/engine/core/types';
 import type { ProjectAnalysis } from '@/engine/ecosystems/types';
 import type { ReportVerification, ResurrectionReport } from '@/engine/report';
@@ -74,17 +75,8 @@ export interface JobSummary {
 /** One SSE message. */
 export interface ClientEvent {
   seq: number;
-  type:
-    | 'stage'
-    | 'status'
-    | 'log'
-    | 'heartbeat'
-    | 'issue'
-    | 'attempt'
-    | 'intel'
-    | 'agent'
-    | 'done'
-    | 'publication';
+  /** Shared with the engine and the event sink (`StoredEventType` in engine/core/ports). */
+  type: StoredEventType;
   level: string;
   message: string;
   data: Record<string, unknown> | null;

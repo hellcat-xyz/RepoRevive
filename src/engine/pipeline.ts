@@ -19,15 +19,18 @@ import { systemClock } from './core/ports';
 import { healthForStatus, JobStateMachine } from './core/state';
 import type {
   AttemptRecord,
+  CheckResult,
   FileEdit,
   FixProposal,
   Health,
   Issue,
   JobStatus,
+  RuntimeProbeResult,
   RuntimeSelection,
   StageName,
   VerificationResult,
 } from './core/types';
+import { checkRegressions, probePaths, projectExtraVerification } from './extra-verification';
 import { STEP_NAMES } from './core/types';
 import { computeHealth, computeStaticHealth, decideAcceptance, summarizeSteps } from './core/verification';
 import { type FileChange, Workspace } from './core/workspace';
@@ -51,6 +54,8 @@ import { redactSecrets } from './intel/secrets';
 import { finalFindingStatus } from './intel/status';
 import type { AgentRunRecord, RepositoryIntel } from './intel/types';
 import { VulnerabilityLookup } from './intel/vulns';
+import { FindingTracker } from './intel/finding-issues';
+import { envExampleKeys } from './intel/rules';
 import type { VulnerabilityDatabase } from './core/ports';
 import type { StrategyIntel } from './ecosystems/types';
 import type { GraphResult } from './intel/graph';
@@ -113,6 +118,8 @@ export interface PipelineConfig {
   maxPatchBytes?: number;
   /** VULN_DB=off: report the vulnerability check as disabled. */
   vulnDbDisabled?: boolean;
+  /** Optional runtime probe after the final verification (Node.js projects with a start script). */
+  runtimeVerification?: { enabled: boolean; startupTimeoutMs: number };
 }
 
 export interface JobUpdate {
@@ -174,7 +181,10 @@ export interface PipelineOutcome {
   report: ResurrectionReport;
   patch: string;
   attempts: AttemptRecord[];
+  /** Root workspace (sub-project workspaces track their own changes; use `changes` for the full list). */
   workspace: Workspace | null;
+  /** Every kept change in the repository, root-relative. The patch and any pull request are built from this. */
+  changes: FileChange[];
 }
 
 /** Ecosystem-neutral base env for sandbox commands. Ecosystems add their own via `sandboxEnv`. */
@@ -196,6 +206,11 @@ interface ProjectRun {
   final: VerificationResult | null;
   error: ResurrectionError | null;
   notRun?: string;
+  /** Additional checks (type check, lint, vet) at baseline and at the end. */
+  baselineChecks?: CheckResult[];
+  finalChecks?: CheckResult[];
+  /** Runtime probe after the final verification (only with runtime verification on). */
+  probe?: RuntimeProbeResult | null;
 }
 
 /** Tags log lines from a project's verifier with its folder so the Terminal shows which project ran. */
@@ -854,17 +869,75 @@ export class ResurrectionPipeline {
     }
   }
 
-  private vulnIssuesFor(run: {
-    ws: Workspace;
-    folder: string;
-    eco: Ecosystem;
-  }): (() => Promise<Issue[]>) | undefined {
+  /**
+   * File-based issues re-checked on every verification of one project: vulnerable dependencies (OSV) and
+   * static findings of repair class A/B. Static-only ecosystems are excluded (their health counts issues).
+   */
+  private extraIssuesFor(
+    run: { ws: Workspace; folder: string; eco: Ecosystem },
+    allFolders: string[],
+  ): (() => Promise<Issue[]>) | undefined {
     const lookup = this.vulnLookup;
     const eco = OSV_ECOSYSTEM[run.eco.id];
-    if (!lookup || !eco) return undefined;
-    return () => lookup.issuesFor(run.ws, run.folder, eco);
+    let tracker: FindingTracker | null = null;
+    if (this.intel && this.graph && run.eco.verification !== 'static') {
+      tracker = new FindingTracker(
+        this.intel.findings,
+        run.folder,
+        allFolders.filter((f) => f !== run.folder),
+        this.graph.byLowerPath,
+      );
+      const map = tracker.mapping();
+      for (const f of this.intel.findings) {
+        const fp = map.get(f.fingerprint);
+        if (fp) f.issueFingerprint = fp;
+      }
+      if (tracker.size === 0) tracker = null;
+    }
+    if ((!lookup || !eco) && !tracker) return undefined;
+    return async () => [
+      ...(lookup && eco ? await lookup.issuesFor(run.ws, run.folder, eco) : []),
+      ...(tracker ? await tracker.issues(run.ws) : []),
+    ];
   }
 
+  /**
+   * Class-A configuration fix: append variables read in code to the committed example env file, with empty
+   * values. Verified statically by re-reading the example file; nothing is executed.
+   */
+  private async staticEnvDocFix(ws: Workspace): Promise<void> {
+    const f = this.intel?.findings.find(
+      (x) => x.rule === 'configuration/undocumented-env' && x.repairClass === 'A',
+    );
+    if (!f?.file) return;
+    const keys = [...f.evidence.matchAll(/([A-Z_][A-Z0-9_]*) \(/g)].map((m) => m[1]!);
+    const before = await ws.current(f.file).catch(() => null);
+    if (before === null || keys.length === 0) return;
+    const missing = keys.filter((k) => !envExampleKeys(before).has(k));
+    if (missing.length === 0) return;
+    const fingerprint = 'finding:configuration/undocumented-env';
+    f.issueFingerprint = fingerprint;
+    const after = `${before.replace(/\s*$/, '\n')}\n# Read in code but previously undocumented (added by RepoRevive). Fill in real values locally; never commit secrets.\n${missing.map((k) => `${k}=`).join('\n')}\n`;
+    const started = this.clock.now();
+    const snapshot = await ws.applyEdits([{ path: f.file, content: after }]);
+    const documented = envExampleKeys((await ws.current(f.file)) ?? '');
+    const ok = missing.every((k) => documented.has(k));
+    if (!ok) await ws.rollback(snapshot);
+    await this.recordAttempt({
+      issueKind: 'undocumented-env',
+      fingerprint,
+      strategyId: 'env-example-document',
+      title: `Document ${missing.length} environment variable(s) in ${f.file}`,
+      rationale: `${ISSUE_EXPLANATIONS['undocumented-env'].cause} Added with empty values: ${missing.join(', ')}.`,
+      status: ok ? 'VERIFIED_STATIC' : 'REVERTED',
+      reason: ok
+        ? 'Statically verified: every variable is now listed in the example file. No value was added; nothing was executed.'
+        : 'The updated example file did not list the variables, so the change was reverted.',
+      files: [f.file],
+      diff: createGitPatch([{ path: f.file, before, after: ok ? after : before }]),
+      durationMs: this.clock.now() - started,
+    });
+  }
   private async planRepairs(
     runs: { folder: string; eco: Ecosystem; baseline: VerificationResult | null }[],
   ): Promise<void> {
@@ -994,6 +1067,8 @@ export class ResurrectionPipeline {
       await fs.mkdir(repoDir, { recursive: true });
       await fs.mkdir(cacheDir, { recursive: true });
 
+      // A cancel can arrive between the worker's claim and the start: stop before any network or sandbox work.
+      await this.checkCancelled();
       await this.setStatus('CLONING', `Exhuming ${input.repo.owner}/${input.repo.name}`);
       await this.stage('clone', 'Cloning repository into an isolated sandbox');
       commit = await this.clone(input, repoDir);
@@ -1086,7 +1161,10 @@ export class ResurrectionPipeline {
             networkForBuild: this.config.networkForBuild,
             cacheDir,
             env: SANDBOX_ENV,
-            extraIssues: this.vulnIssuesFor(run),
+            extraIssues: this.extraIssuesFor(
+              run,
+              runs.map((r) => r.folder),
+            ),
           },
         );
       });
@@ -1105,6 +1183,7 @@ export class ResurrectionPipeline {
         this.log(`Selected ${runtime.label} (from ${runtime.source})`, 'info', 'baseline');
         run.baseline = await verifier.verify({ clean: true });
         run.state = run.baseline;
+        run.baselineChecks = await verifier.runChecks(run.baseline);
         if (run === runs[0]) {
           await this.deps.reporter.update({
             baseline: summarizeVerification(run.baseline),
@@ -1186,15 +1265,26 @@ export class ResurrectionPipeline {
         const workflows = rootRun?.analysis?.workflows ?? (await listWorkflows(ws));
         staticIssues = await this.staticCiFixes(ws, workflows, finalRuntime.major);
       }
+      if (autoRepair && ws) await this.staticEnvDocFix(ws);
 
       if (this.sm.status !== 'VERIFYING') await this.setStatus('VERIFYING', 'Final verification');
       await this.stage('finalize', 'Clean reinstall and final verification');
       await phase(async (run) => {
         const anyChange = run.ws.changes().some((c) => !c.path.startsWith('.github/'));
-        run.final =
-          anyChange || run.state !== run.baseline
-            ? await run.verifier!.verify({ clean: true })
-            : run.baseline;
+        const reverify = anyChange || run.state !== run.baseline;
+        run.final = reverify ? await run.verifier!.verify({ clean: true }) : run.baseline;
+        if (run.final) {
+          // Unchanged code: the baseline check results describe the final state too.
+          run.finalChecks = reverify ? await run.verifier!.runChecks(run.final) : run.baselineChecks;
+          const rv = this.config.runtimeVerification;
+          if (rv?.enabled && run.eco.verification !== 'static') {
+            run.probe = await run.verifier!.probeRuntime(
+              run.final,
+              probePaths(this.intel?.architecture, run.folder),
+              rv.startupTimeoutMs,
+            );
+          }
+        }
         if (run === runs[0] && run.final) {
           await this.deps.reporter.update({
             final: summarizeVerification(run.final),
@@ -1304,6 +1394,18 @@ export class ResurrectionPipeline {
       now: new Date(this.clock.now()),
       error: error ? { code: error.code, message: error.message } : undefined,
     });
+    const extra = runs
+      .filter((r) => (r.baselineChecks?.length ?? 0) + (r.finalChecks?.length ?? 0) > 0 || r.probe)
+      .map((r) =>
+        projectExtraVerification(r.folder, r.baselineChecks ?? [], r.finalChecks ?? [], r.probe ?? null),
+      );
+    if (extra.length) {
+      report.extraVerification = extra;
+      for (const msg of checkRegressions(extra)) {
+        report.warnings.push(`Regression: ${msg}`);
+        this.log(`Regression: ${msg}`, 'warn', 'report');
+      }
+    }
     if (this.intel) {
       const llmUsage = this.deps.llm?.usage?.() ?? null;
       const budgetNote = this.deps.llm instanceof BudgetedLlm ? this.deps.llm.budget.exhausted : null;
@@ -1371,6 +1473,6 @@ export class ResurrectionPipeline {
     }
     this.deps.sink.emit({ type: 'done', health, message: report.headline });
     await this.deps.sink.flush?.();
-    return { status, health, report, patch, attempts: this.attempts, workspace: ws };
+    return { status, health, report, patch, attempts: this.attempts, workspace: ws, changes };
   }
 }

@@ -130,3 +130,10 @@ failed repair never labelled verified. Docker and live GitHub tests are opt-in.
    exist in the ecosystem registry. Major upgrades, transitive dependencies and Poetry/uv/Pipenv locks stay suggestions.
 3. npm keeps the author's range style and regenerates the lockfile in the sandbox; if regeneration fails nothing is proposed.
 4. When the report has repository intelligence, the PR body adds a "Repository analysis" section: languages, packages, analysed-file coverage, the vulnerability check status, ecosystems detected but not executed, findings fixed by the PR, and open security/dependency findings with confidence. Evidence is never copied into the body; everything passes through the PR redactor.
+
+## R11 Static finding repairs (see .kiro/specs/reporevive-audit, R5-R7)
+
+1. npm `npm-import-case` handles `broken-import` only when exactly one existing file matches the import ignoring letter case; it rewrites the specifier, never renames or creates files, and is verified like any runtime fix.
+2. The UI advertises Go and Java (Maven): both ship detector, runtime, plan, diagnoser, strategies and pipeline tests. Node lists npm, pnpm and Yarn.
+3. Optional ecosystem hooks `checks` (npm: typecheck/type-check script or `tsc --noEmit` when TypeScript is a dependency and not Yarn PnP; lint script. Go: `go vet ./...`) and `runtimeStart` (npm `start` script through the detected package manager). Checks run with network none at baseline and at the end and never decide acceptance; see .kiro/specs/reporevive-audit R9/R10.
+4. When the report has additional checks or a runtime probe, the PR body's Verification section lists each check as baseline -> final (a regression is marked), and the probe status with its plain-language detail (redacted). It states that these checks did not decide which changes were kept.
