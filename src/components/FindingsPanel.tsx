@@ -1,5 +1,7 @@
 'use client';
 
+import { SquishSwitch } from './SquishSwitch';
+
 import { useMemo, useState } from 'react';
 import type { Finding } from '@/lib/types';
 
@@ -143,12 +145,7 @@ export function FindingsPanel({ findings }: { findings: Finding[] }) {
           </button>
         ))}
         <label className="ml-auto flex items-center gap-1.5 text-xs text-ash">
-          <input
-            type="checkbox"
-            checked={onlyOpen}
-            onChange={(e) => setOnlyOpen(e.target.checked)}
-            className="accent-[#6dffa8]"
-          />
+          <SquishSwitch checked={onlyOpen} onChange={(checked) => setOnlyOpen(checked)} />
           open only
         </label>
       </div>

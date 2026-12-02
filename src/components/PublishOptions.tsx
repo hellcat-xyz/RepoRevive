@@ -1,5 +1,7 @@
 'use client';
 
+import { SquishSwitch } from './SquishSwitch';
+
 import { useId } from 'react';
 import { PUBLISH_MODES, type PublishModeId } from '@/lib/ecosystems';
 import type { GithubStatus } from './useGithub';
@@ -93,11 +95,9 @@ export function PublishOptions({ value, onChange, github, onDisconnect }: Props)
       {needs && github.connected && (
         <div className="mt-3 grid gap-2 text-sm text-zinc-300 sm:grid-cols-2">
           <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
+            <SquishSwitch
               checked={value.allowFork}
-              onChange={(e) => onChange({ ...value, allowFork: e.target.checked })}
-              className="mt-1 accent-[#6dffa8]"
+              onChange={(checked) => onChange({ ...value, allowFork: checked })}
             />
             <span>
               Allow creating a fork if I cannot push to the repository
@@ -107,11 +107,9 @@ export function PublishOptions({ value, onChange, github, onDisconnect }: Props)
             </span>
           </label>
           <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
+            <SquishSwitch
               checked={value.allowPartial}
-              onChange={(e) => onChange({ ...value, allowPartial: e.target.checked })}
-              className="mt-1 accent-[#6dffa8]"
+              onChange={(checked) => onChange({ ...value, allowPartial: checked })}
             />
             <span>
               Also publish a partial repair

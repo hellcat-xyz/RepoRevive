@@ -1,5 +1,7 @@
 'use client';
 
+import { SquishSwitch } from './SquishSwitch';
+
 export interface JobOptionsValue {
   deepAnalysis: boolean;
   autoRepair: boolean;
@@ -18,11 +20,9 @@ export function JobOptions({
       <legend className="px-2 font-display text-sm text-zinc-200">Analysis</legend>
       <div className="grid gap-3 text-sm text-zinc-300 sm:grid-cols-2">
         <label className="flex items-start gap-2">
-          <input
-            type="checkbox"
+          <SquishSwitch
             checked={value.deepAnalysis}
-            onChange={(e) => onChange({ ...value, deepAnalysis: e.target.checked })}
-            className="mt-1 accent-[#6dffa8]"
+            onChange={(checked) => onChange({ ...value, deepAnalysis: checked })}
           />
           <span>
             Deep analysis
@@ -33,11 +33,9 @@ export function JobOptions({
           </span>
         </label>
         <label className="flex items-start gap-2">
-          <input
-            type="checkbox"
+          <SquishSwitch
             checked={value.autoRepair}
-            onChange={(e) => onChange({ ...value, autoRepair: e.target.checked })}
-            className="mt-1 accent-[#6dffa8]"
+            onChange={(checked) => onChange({ ...value, autoRepair: checked })}
           />
           <span>
             Automatic repair

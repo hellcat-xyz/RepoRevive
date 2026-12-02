@@ -1,5 +1,7 @@
 'use client';
 
+import { SquishSwitch } from './SquishSwitch';
+
 import { useCallback, useEffect, useState } from 'react';
 import type { PublicationDto } from '@/server/publications';
 
@@ -120,12 +122,7 @@ export function PublicationPanel({ jobId, tick, finished, hasChanges }: Props) {
                 <span className="font-mono">{p.baseBranch}</span>).
               </p>
               <label className="flex items-start gap-2 text-zinc-300">
-                <input
-                  type="checkbox"
-                  checked={allowFork}
-                  onChange={(e) => setAllowFork(e.target.checked)}
-                  className="mt-1 accent-[#6dffa8]"
-                />
+                <SquishSwitch checked={allowFork} onChange={(checked) => setAllowFork(checked)} />
                 <span>
                   If I cannot push to this repository, create a fork and open the pull request from it.
                 </span>
