@@ -1,8 +1,12 @@
 .next
+.next-e2e
 node_modules
 .data
 package-lock.json
 prisma/migrations
 tests/fixtures
+e2e/fixtures
+playwright-report
+test-results
 
 design

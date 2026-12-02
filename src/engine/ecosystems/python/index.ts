@@ -80,6 +80,7 @@ export const pythonEcosystem: Ecosystem = {
   language: 'Python',
   family: 'python',
   supportsCiModernize: false,
+  manifestFiles: ['pyproject.toml', 'setup.py', 'setup.cfg'],
 
   async detect(ws) {
     return ((await detectPython(ws))?.confidence ?? 0) >= 0.5;

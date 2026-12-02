@@ -55,7 +55,7 @@ export function cacheEnvFor(family: RuntimeFamily): Record<string, string> {
 export const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Env names that must never reach an untrusted container. */
 const FORBIDDEN_ENV =
-  /^(DATABASE_URL|LLM_API_KEY|GITHUB_.*|DOCKER_.*|AWS_.*|REPOREVIVE_.*|.*TOKEN.*|.*SECRET.*)$/i;
+  /^(DATABASE_URL|LLM_API_KEY|GITHUB_.*|DOCKER_.*|AWS_.*|REPOREVIVE_.*|.*TOKEN.*|.*SECRET.*|.*PASSWORD.*|.*API_KEY.*|.*PRIVATE_KEY.*)$/i;
 
 export function isSafeEnvEntry(key: string, value: string): boolean {
   return ENV_KEY_RE.test(key) && !FORBIDDEN_ENV.test(key) && !value.includes('\0') && value.length <= 4096;

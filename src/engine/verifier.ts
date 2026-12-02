@@ -69,6 +69,7 @@ export class Verifier {
       );
     const plan = await this.eco.plan(this.ws, runtime, this.opts.timeouts);
     for (const p of plan) if (p.command) assertSafeCommand(p.command);
+    for (const f of this.eco.manifestFiles ?? []) await this.ws.protect(f);
     // Static sites have no commands, so no container image is needed.
     if (plan.some((p) => p.command))
       await this.sandbox.ensureImage(runtime.image, (line) =>

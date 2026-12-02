@@ -9,12 +9,23 @@ export function isPatchablePath(p: string): boolean {
   return PATCHABLE_PATH_RE.test(p) && !p.split('/').some((s) => s === '.' || s === '..');
 }
 
+/**
+ * Why a change cannot be expressed as a text patch, or null when it can. Binary content (NUL bytes) and
+ * paths git would quote are refused; symlinks never reach here because `Workspace` refuses them.
+ */
+export function patchRefusal(change: Pick<FileChange, 'path' | 'before' | 'after'>): string | null {
+  if (!isPatchablePath(change.path)) return `path "${change.path.slice(0, 200)}" cannot be patched safely`;
+  if (change.before?.includes('\0') || change.after?.includes('\0'))
+    return `${change.path} contains binary data; only text changes are patched`;
+  return null;
+}
+
 /** Unified diff for a single file in `git diff` format. Returns '' when there is no change. */
 export function createFilePatch(change: FileChange, context = 3): string {
   const { path: p, before, after } = change;
   if (before === after) return '';
-  if (!isPatchablePath(p))
-    throw new ResurrectionError('UNSAFE_PATH', `Cannot create a patch for path "${p}"`);
+  const refusal = patchRefusal(change);
+  if (refusal) throw new ResurrectionError('UNSAFE_PATH', `Cannot create a patch: ${refusal}`);
 
   const header = [`diff --git a/${p} b/${p}`];
   if (before === null) header.push('new file mode 100644');

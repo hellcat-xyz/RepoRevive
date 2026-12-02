@@ -25,6 +25,7 @@ const cfg = config();
 const workerId = `${hostname()}-${process.pid}-${randomBytes(3).toString('hex')}`;
 const POLL_MS = 1500;
 const LOCK_TOUCH_MS = 30_000;
+const CANCEL_POLL_MS = 3_000;
 const STALE_AFTER_MS = 3 * 60_000;
 
 const running = new Map<string, Promise<void>>();
@@ -92,6 +93,22 @@ async function runJob(jobId: string): Promise<void> {
     () => void touchLock(prisma, jobId, workerId).catch(() => undefined),
     LOCK_TOUCH_MS,
   );
+  const cancelRequested = async () =>
+    Boolean(
+      (await prisma.resurrection.findUnique({ where: { id: jobId }, select: { cancelRequested: true } }))
+        ?.cancelRequested,
+    );
+  // A cancel must not wait for a long install to finish: kill this job's containers as soon as it is seen.
+  const cancelTimer = setInterval(() => {
+    if (sandbox.isCancelled) return;
+    void cancelRequested()
+      .then(async (yes) => {
+        if (!yes) return;
+        console.info(`[worker] ${jobId} cancel requested; stopping its containers`);
+        await sandbox.cancel();
+      })
+      .catch(() => undefined);
+  }, CANCEL_POLL_MS);
 
   const pipeline = new ResurrectionPipeline(
     {
@@ -104,11 +121,7 @@ async function runJob(jobId: string): Promise<void> {
       sink,
       reporter,
       // Only an explicit user cancel stops a job. A stopping worker hands its jobs back for recovery instead.
-      isCancelled: async () =>
-        Boolean(
-          (await prisma.resurrection.findUnique({ where: { id: jobId }, select: { cancelRequested: true } }))
-            ?.cancelRequested,
-        ),
+      isCancelled: cancelRequested,
     },
     pipelineConfigFor(job, cfg),
   );
@@ -132,6 +145,7 @@ async function runJob(jobId: string): Promise<void> {
       .catch(() => undefined);
   } finally {
     clearInterval(lockTimer);
+    clearInterval(cancelTimer);
     sandboxes.delete(jobId);
     await sink.flush();
     await sandbox.reap().catch(() => undefined);

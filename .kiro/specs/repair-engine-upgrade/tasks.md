@@ -15,5 +15,4 @@
 
 ## Status
 
-Implemented and verified with unit, property, and pipeline tests (FakeSandbox) plus a manual end-to-end run of the real OrexisAI commit through the real Docker sandbox and GitHub API (health REVIVED, one verified fix). Not covered: the opt-in Docker test suite (
-pm run test:docker) and the database-backed worker/UI path were not run in this session.
+Implemented and verified with unit, property, and pipeline tests (FakeSandbox) plus a manual end-to-end run of the real OrexisAI commit through the real Docker sandbox and GitHub API (health REVIVED, one verified fix). Not covered: the opt-in Docker test suite (`npm run test:docker`) and the database-backed worker/UI path were not run in this session.

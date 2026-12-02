@@ -30,6 +30,14 @@ cancellation, worker) is preserved.
 3. Cache directories and environment variables are per ecosystem. Env keys are allow-listed.
 4. Existing hardening is unchanged: cap-drop ALL, no-new-privileges, read-only root, non-root, limits,
    no Docker socket, network `none` for build/test unless configured.
+5. Each ecosystem declares its `manifestFiles` (e.g. `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`,
+   `pom.xml`). The verifier restores them after every sandbox command, so a repository script cannot rewrite
+   the commands a later step runs. Restored files only appear in the patch when the engine edits them.
+6. A cancel kills the job's running containers within seconds (worker polls `cancelRequested`); a cancelled
+   command never yields a result, so it cannot be recorded as a reverted fix. Every container that mounts
+   repository content, including the cleanup container, carries the `reporevive.job` label and the limits above.
+7. Env names that look like credentials (`*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*`, `*PRIVATE_KEY*`,
+   `GITHUB_*`, `DATABASE_URL`, ...) are refused for sandbox containers.
 
 ## R3 Python
 

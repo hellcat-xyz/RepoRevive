@@ -20,6 +20,7 @@ const cfg = {
   clientId: 'Iv1.abc',
   clientSecret: 's',
   slug: 'reporevive',
+  scope: null,
   baseUrl: 'https://app.example.com',
   sessionSecret: 'x'.repeat(40),
   encryptionKey: key,
@@ -89,6 +90,11 @@ describe('OAuth state and sessions', () => {
     expect(u.origin + u.pathname).toBe('https://github.com/login/oauth/authorize');
     expect(u.searchParams.get('redirect_uri')).toBe('https://app.example.com/api/github/callback');
     expect(u.searchParams.get('client_secret')).toBeNull();
+    expect(u.searchParams.get('scope')).toBeNull();
+  });
+  it('OAuth App mode requests the configured scope', () => {
+    const u = new URL(authorizeUrl({ ...cfg, scope: 'public_repo' }, 'st'));
+    expect(u.searchParams.get('scope')).toBe('public_repo');
   });
 });
 
@@ -106,6 +112,9 @@ describe('github config', () => {
       TOKEN_ENCRYPTION_KEY: key.toString('base64'),
     };
     expect(loadConfig(full).github?.baseUrl).toBe('http://localhost:3000');
+    expect(loadConfig(full).github?.scope).toBeNull();
+    expect(loadConfig({ ...full, GITHUB_OAUTH_SCOPE: 'public_repo' }).github?.scope).toBe('public_repo');
+    expect(() => loadConfig({ ...full, GITHUB_OAUTH_SCOPE: 'repo&x=1' })).toThrow();
     expect(() =>
       loadConfig({ ...full, TOKEN_ENCRYPTION_KEY: Buffer.from('short').toString('base64') }),
     ).toThrow(/32 bytes/);

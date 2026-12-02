@@ -210,6 +210,7 @@ export const goEcosystem: Ecosystem = {
   language: 'Go',
   family: 'go',
   supportsCiModernize: false,
+  manifestFiles: ['go.mod'],
   async detect(ws) {
     return ((await detectGo(ws))?.confidence ?? 0) >= 0.5;
   },

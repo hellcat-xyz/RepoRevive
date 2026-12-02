@@ -1,0 +1,778 @@
+[
+  {
+    "seq": 1,
+    "type": "status",
+    "level": "info",
+    "message": "Exhuming request/request",
+    "data": {
+      "health": "DEAD",
+      "status": "CLONING"
+    },
+    "ts": "2026-12-01T14:23:25.948Z"
+  },
+  {
+    "seq": 2,
+    "type": "stage",
+    "level": "info",
+    "message": "Cloning repository into an isolated sandbox",
+    "data": {
+      "stage": "clone"
+    },
+    "ts": "2026-12-01T14:23:25.953Z"
+  },
+  {
+    "seq": 3,
+    "type": "log",
+    "level": "info",
+    "message": "$ git clone --depth 1 https://github.com/request/request",
+    "data": {
+      "source": "clone"
+    },
+    "ts": "2026-12-01T14:23:26.310Z"
+  },
+  {
+    "seq": 6,
+    "type": "log",
+    "level": "success",
+    "message": "Cloned commit 3c0cddc7c8eb from 2020-02-11",
+    "data": {
+      "source": "clone"
+    },
+    "ts": "2026-12-01T14:23:30.294Z"
+  },
+  {
+    "seq": 7,
+    "type": "status",
+    "level": "info",
+    "message": "Examining the remains",
+    "data": {
+      "health": "DIAGNOSING",
+      "status": "ANALYZING"
+    },
+    "ts": "2026-12-01T14:23:30.294Z"
+  },
+  {
+    "seq": 8,
+    "type": "stage",
+    "level": "info",
+    "message": "Inspecting manifest, lockfiles, scripts, and workflows",
+    "data": {
+      "stage": "analyze"
+    },
+    "ts": "2026-12-01T14:23:30.299Z"
+  },
+  {
+    "seq": 9,
+    "type": "log",
+    "level": "info",
+    "message": "Building the repository inventory and architecture map (read-only, nothing is executed).",
+    "data": {
+      "source": "analyze"
+    },
+    "ts": "2026-12-01T14:23:30.536Z"
+  },
+  {
+    "seq": 10,
+    "type": "agent",
+    "level": "info",
+    "message": "intelligence: Inventoried 122 files in 9 folders; languages JavaScript 74, Shell 5; 1 package(s); 74 files parsed, 95 internal imports, 0 cycle(s), 0 route(s), 0 model(s).",
+    "data": {
+      "agent": {
+        "seq": 1,
+        "kind": "deterministic",
+        "role": "intelligence",
+        "status": "completed",
+        "summary": "Inventoried 122 files in 9 folders; languages JavaScript 74, Shell 5; 1 package(s); 74 files parsed, 95 internal imports, 0 cycle(s), 0 route(s), 0 model(s).",
+        "durationMs": 214
+      }
+    },
+    "ts": "2026-12-01T14:23:30.536Z"
+  },
+  {
+    "seq": 12,
+    "type": "log",
+    "level": "info",
+    "message": "Coverage: 79/79 source files analysed (100%). Vulnerability check: no-lockfile-versions.",
+    "data": {
+      "source": "analyze"
+    },
+    "ts": "2026-12-01T14:23:30.550Z"
+  },
+  {
+    "seq": 13,
+    "type": "agent",
+    "level": "info",
+    "message": "bug-hunter: 27 finding(s): 0 critical, 0 high, 27 medium, 0 low, 0 info. Ecosystems to verify: Node.js / npm.",
+    "data": {
+      "agent": {
+        "seq": 2,
+        "kind": "deterministic",
+        "role": "bug-hunter",
+        "status": "completed",
+        "summary": "27 finding(s): 0 critical, 0 high, 27 medium, 0 low, 0 info. Ecosystems to verify: Node.js / npm.",
+        "durationMs": 213
+      }
+    },
+    "ts": "2026-12-01T14:23:30.550Z"
+  },
+  {
+    "seq": 14,
+    "type": "intel",
+    "level": "info",
+    "message": "Repository analysis complete",
+    "data": {
+      "summary": {
+        "coverage": {
+          "percent": 100,
+          "filesSeen": 122,
+          "durationMs": 213,
+          "notAnalyzed": [],
+          "notExecuted": [],
+          "sourceFiles": 79,
+          "vulnerabilityCheck": "no-lockfile-versions",
+          "sourceFilesAnalyzed": 79,
+          "unsupportedLanguages": []
+        },
+        "packages": 1,
+        "severity": {
+          "low": 0,
+          "high": 0,
+          "info": 0,
+          "medium": 27,
+          "critical": 0
+        },
+        "languages": [
+          {
+            "bytes": 305377,
+            "files": 74,
+            "language": "JavaScript"
+          },
+          {
+            "bytes": 3006,
+            "files": 5,
+            "language": "Shell"
+          }
+        ],
+        "frameworks": [],
+        "architecture": {
+          "edges": 95,
+          "nodes": 74,
+          "cycles": 0,
+          "models": 0,
+          "routes": 0,
+          "modules": 3,
+          "entryPoints": [
+            "index.js"
+          ]
+        },
+        "filesScanned": 79,
+        "monorepoTools": [],
+        "packageManagers": [
+          {
+            "name": "npm",
+            "evidence": "package.json without a lockfile"
+          }
+        ]
+      }
+    },
+    "ts": "2026-12-01T14:23:30.555Z"
+  },
+  {
+    "seq": 15,
+    "type": "log",
+    "level": "info",
+    "message": "Node.js / npm project \"request\": 40 dependencies, lockfile: none, build: no, tests: karma",
+    "data": {
+      "source": "analyze"
+    },
+    "ts": "2026-12-01T14:23:30.668Z"
+  },
+  {
+    "seq": 16,
+    "type": "status",
+    "level": "info",
+    "message": "Recording baseline failures",
+    "data": {
+      "health": "DIAGNOSING",
+      "status": "BASELINE"
+    },
+    "ts": "2026-12-01T14:23:30.668Z"
+  },
+  {
+    "seq": 17,
+    "type": "stage",
+    "level": "info",
+    "message": "Running install, build, and test on the untouched code",
+    "data": {
+      "stage": "baseline"
+    },
+    "ts": "2026-12-01T14:23:30.674Z"
+  },
+  {
+    "seq": 18,
+    "type": "log",
+    "level": "info",
+    "message": "Selected Node.js 22 (from package.json#engines.node)",
+    "data": {
+      "source": "baseline"
+    },
+    "ts": "2026-12-01T14:23:30.933Z"
+  },
+  {
+    "seq": 19,
+    "type": "log",
+    "level": "info",
+    "message": "$ rm -rf node_modules && npm install --no-package-lock --no-audit --no-fund --no-update-notifier   (Node.js 22, network: bridge)",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:23:30.933Z"
+  },
+  {
+    "seq": 41,
+    "type": "log",
+    "level": "error",
+    "message": "install failed (exit 1) in 9.0s",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:23:39.734Z"
+  },
+  {
+    "seq": 42,
+    "type": "heartbeat",
+    "level": "info",
+    "message": "Baseline heartbeat 30",
+    "data": {
+      "value": 30
+    },
+    "ts": "2026-12-01T14:23:39.734Z"
+  },
+  {
+    "seq": 43,
+    "type": "status",
+    "level": "info",
+    "message": "Diagnosing cause of death",
+    "data": {
+      "health": "DIAGNOSING",
+      "status": "DIAGNOSING"
+    },
+    "ts": "2026-12-01T14:23:39.742Z"
+  },
+  {
+    "seq": 44,
+    "type": "stage",
+    "level": "info",
+    "message": "Classifying failures",
+    "data": {
+      "stage": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.747Z"
+  },
+  {
+    "seq": 45,
+    "type": "issue",
+    "level": "warn",
+    "message": "Peer dependency conflict (npm 7+ strict peer resolution)",
+    "data": {
+      "issue": {
+        "kind": "peer-conflict",
+        "step": "install",
+        "title": "Peer dependency conflict (npm 7+ strict peer resolution)",
+        "evidence": "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree\nnpm error\nnpm error While resolving: request@2.88.1\nnpm error Found: karma@3.1.4\nnpm error node_modules/karma\nnpm error   dev karma@\"^3.0.0\" from the root project\nnpm error\nnpm error Could not resolve dependency:\nnpm error peer karma@\"1.x.x || 2.x.x\" from karma-tap@3.2.1\nnpm error node_modules/karma-tap\nnpm error   dev karma-tap@\"^3.0.1\" from the root project",
+        "severity": "error",
+        "fingerprint": "peer-conflict"
+      }
+    },
+    "ts": "2026-12-01T14:23:39.751Z"
+  },
+  {
+    "seq": 46,
+    "type": "log",
+    "level": "error",
+    "message": "Found: Peer dependency conflict (npm 7+ strict peer resolution)",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.756Z"
+  },
+  {
+    "seq": 47,
+    "type": "agent",
+    "level": "info",
+    "message": "planner: Repair plan: 10 item(s): 1 automatic, 9 need human review, 0 informational.",
+    "data": {
+      "agent": {
+        "seq": 3,
+        "kind": "deterministic",
+        "role": "planner",
+        "status": "completed",
+        "summary": "Repair plan: 10 item(s): 1 automatic, 9 need human review, 0 informational.",
+        "durationMs": 0
+      }
+    },
+    "ts": "2026-12-01T14:23:39.756Z"
+  },
+  {
+    "seq": 48,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P1 [auto-repair, risk medium]: Peer dependency conflict (npm 7+ strict peer resolution)",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 49,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P2 [human-review, risk high]: Hard-coded credential \"oauth_token\" in tests/test-oauth.js (19 locations)",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 50,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P3 [human-review, risk high]: Private key committed to the repository in tests/browser/ssl/server.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 51,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P4 [human-review, risk high]: Private key committed to the repository in tests/ssl/ca/ca.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 52,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P5 [human-review, risk high]: Private key committed to the repository in tests/ssl/ca/client-enc.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 53,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P6 [human-review, risk high]: Private key committed to the repository in tests/ssl/ca/client.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 54,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P7 [human-review, risk high]: Private key committed to the repository in tests/ssl/ca/localhost.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 55,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P8 [human-review, risk high]: Private key committed to the repository in tests/ssl/ca/server.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 56,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P9 [human-review, risk high]: Private key committed to the repository in tests/ssl/test.key",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 57,
+    "type": "log",
+    "level": "info",
+    "message": "Plan P10 [human-review, risk high]: Private key committed to the repository in tests/test-http-signature.js",
+    "data": {
+      "source": "diagnose"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 58,
+    "type": "status",
+    "level": "info",
+    "message": "Attempting resurrection",
+    "data": {
+      "health": "REPAIRING",
+      "status": "REPAIRING"
+    },
+    "ts": "2026-12-01T14:23:39.858Z"
+  },
+  {
+    "seq": 59,
+    "type": "stage",
+    "level": "info",
+    "message": "Applying fixes one at a time, verifying each",
+    "data": {
+      "stage": "repair"
+    },
+    "ts": "2026-12-01T14:23:39.864Z"
+  },
+  {
+    "seq": 60,
+    "type": "log",
+    "level": "info",
+    "message": "Investigating: Peer dependency conflict (npm 7+ strict peer resolution). Consulted npmrc-legacy-peer-deps: 1 candidate(s).",
+    "data": {
+      "source": "repair"
+    },
+    "ts": "2026-12-01T14:23:39.872Z"
+  },
+  {
+    "seq": 61,
+    "type": "log",
+    "level": "info",
+    "message": "Trying fix: Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)",
+    "data": {
+      "source": "repair"
+    },
+    "ts": "2026-12-01T14:23:39.872Z"
+  },
+  {
+    "seq": 62,
+    "type": "log",
+    "level": "info",
+    "message": "Candidate patch applied in the sandbox workspace: .npmrc",
+    "data": {
+      "source": "patch"
+    },
+    "ts": "2026-12-01T14:23:39.872Z"
+  },
+  {
+    "seq": 63,
+    "type": "status",
+    "level": "info",
+    "message": "Verifying: Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)",
+    "data": {
+      "health": "REPAIRING",
+      "status": "VERIFYING"
+    },
+    "ts": "2026-12-01T14:23:39.872Z"
+  },
+  {
+    "seq": 64,
+    "type": "log",
+    "level": "info",
+    "message": "Re-running install, build, and test with the candidate applied.",
+    "data": {
+      "source": "verify"
+    },
+    "ts": "2026-12-01T14:23:40.133Z"
+  },
+  {
+    "seq": 65,
+    "type": "log",
+    "level": "info",
+    "message": "$ rm -rf node_modules && npm install --no-package-lock --no-audit --no-fund --no-update-notifier   (Node.js 22, network: bridge)",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:23:40.133Z"
+  },
+  {
+    "seq": 101,
+    "type": "log",
+    "level": "success",
+    "message": "install passed in 506.3s",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:32:06.202Z"
+  },
+  {
+    "seq": 102,
+    "type": "log",
+    "level": "info",
+    "message": "$ npm test   (Node.js 22, network: none)",
+    "data": {
+      "source": "test"
+    },
+    "ts": "2026-12-01T14:32:06.202Z"
+  },
+  {
+    "seq": 853,
+    "type": "log",
+    "level": "error",
+    "message": "test failed (exit 28) in 240.7s",
+    "data": {
+      "source": "test"
+    },
+    "ts": "2026-12-01T14:36:06.858Z"
+  },
+  {
+    "seq": 854,
+    "type": "agent",
+    "level": "info",
+    "message": "verifier: Accepted \"Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)\": Now passing: install. (install passed, build skipped, test failed)",
+    "data": {
+      "agent": {
+        "seq": 4,
+        "kind": "sandbox",
+        "role": "verifier",
+        "status": "completed",
+        "summary": "Accepted \"Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)\": Now passing: install. (install passed, build skipped, test failed)",
+        "durationMs": 746988,
+        "fingerprint": "peer-conflict"
+      }
+    },
+    "ts": "2026-12-01T14:36:06.858Z"
+  },
+  {
+    "seq": 855,
+    "type": "log",
+    "level": "success",
+    "message": "Fix verified and kept: Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps). Now passing: install.",
+    "data": {
+      "source": "repair"
+    },
+    "ts": "2026-12-01T14:36:06.868Z"
+  },
+  {
+    "seq": 856,
+    "type": "attempt",
+    "level": "success",
+    "message": "VERIFIED: Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)",
+    "data": {
+      "attempt": {
+        "seq": 1,
+        "files": [
+          ".npmrc"
+        ],
+        "title": "Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)",
+        "reason": "Now passing: install.",
+        "status": "VERIFIED",
+        "issueKind": "peer-conflict",
+        "rationale": "npm 7+ refuses to install when peer dependency ranges conflict. The project predates that rule, so `legacy-peer-deps=true` reproduces the resolution its authors originally used without changing any versions.",
+        "durationMs": 746993,
+        "strategyId": "npmrc-legacy-peer-deps",
+        "fingerprint": "peer-conflict",
+        "verification": {
+          "score": 70,
+          "steps": {
+            "test": {
+              "status": "failed"
+            },
+            "build": {
+              "status": "skipped",
+              "skipReason": "not-applicable"
+            },
+            "install": {
+              "status": "passed"
+            }
+          },
+          "runtime": "node:22"
+        }
+      }
+    },
+    "ts": "2026-12-01T14:36:06.868Z"
+  },
+  {
+    "seq": 857,
+    "type": "heartbeat",
+    "level": "info",
+    "message": "Heartbeat 70",
+    "data": {
+      "value": 70
+    },
+    "ts": "2026-12-01T14:36:06.873Z"
+  },
+  {
+    "seq": 858,
+    "type": "log",
+    "level": "warn",
+    "message": "No automatic strategy handles \"test-failure\" (The test suite failed).",
+    "data": {
+      "source": "repair"
+    },
+    "ts": "2026-12-01T14:36:06.879Z"
+  },
+  {
+    "seq": 859,
+    "type": "attempt",
+    "level": "warn",
+    "message": "SUGGESTED: Manual follow-up: The test suite failed",
+    "data": {
+      "attempt": {
+        "seq": 2,
+        "files": [],
+        "title": "Manual follow-up: The test suite failed",
+        "reason": "Not applied: no automatic fix could be verified for this issue.",
+        "status": "SUGGESTED",
+        "issueKind": "test-failure",
+        "rationale": "The test suite ran and reported failing tests. RepoRevive never removes or skips tests to make them pass. Review the failing tests: they may reveal real regressions from dependency drift.",
+        "durationMs": 0,
+        "strategyId": "manual",
+        "fingerprint": "test-failure:3bevh0"
+      }
+    },
+    "ts": "2026-12-01T14:36:06.879Z"
+  },
+  {
+    "seq": 860,
+    "type": "log",
+    "level": "info",
+    "message": "Repair stage finished: 1 verified, 0 reverted, 0 errored, 1 suggested (unverified).",
+    "data": {
+      "source": "repair"
+    },
+    "ts": "2026-12-01T14:36:06.884Z"
+  },
+  {
+    "seq": 861,
+    "type": "stage",
+    "level": "info",
+    "message": "Clean reinstall and final verification",
+    "data": {
+      "stage": "finalize"
+    },
+    "ts": "2026-12-01T14:36:06.884Z"
+  },
+  {
+    "seq": 862,
+    "type": "log",
+    "level": "info",
+    "message": "$ rm -rf node_modules && npm install --no-package-lock --no-audit --no-fund --no-update-notifier   (Node.js 22, network: bridge)",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:36:07.145Z"
+  },
+  {
+    "seq": 898,
+    "type": "log",
+    "level": "success",
+    "message": "install passed in 252.1s",
+    "data": {
+      "source": "install"
+    },
+    "ts": "2026-12-01T14:40:19.059Z"
+  },
+  {
+    "seq": 899,
+    "type": "log",
+    "level": "info",
+    "message": "$ npm test   (Node.js 22, network: none)",
+    "data": {
+      "source": "test"
+    },
+    "ts": "2026-12-01T14:40:19.059Z"
+  },
+  {
+    "seq": 1646,
+    "type": "log",
+    "level": "error",
+    "message": "test failed (exit 27) in 362.6s",
+    "data": {
+      "source": "test"
+    },
+    "ts": "2026-12-01T14:46:21.771Z"
+  },
+  {
+    "seq": 1647,
+    "type": "log",
+    "level": "info",
+    "message": "$ npm run lint   (Node.js 22, network: none)",
+    "data": {
+      "source": "verify"
+    },
+    "ts": "2026-12-01T14:46:21.771Z"
+  },
+  {
+    "seq": 1680,
+    "type": "log",
+    "level": "success",
+    "message": "Lint (lint script) passed",
+    "data": {
+      "source": "verify"
+    },
+    "ts": "2026-12-01T14:46:30.076Z"
+  },
+  {
+    "seq": 1681,
+    "type": "heartbeat",
+    "level": "info",
+    "message": "Final heartbeat 70",
+    "data": {
+      "value": 70
+    },
+    "ts": "2026-12-01T14:46:30.076Z"
+  },
+  {
+    "seq": 1682,
+    "type": "log",
+    "level": "info",
+    "message": "Resurrection report generated: health PARTIALLY_REVIVED, 1 file(s) in the verified patch.",
+    "data": {
+      "source": "report"
+    },
+    "ts": "2026-12-01T14:46:30.195Z"
+  },
+  {
+    "seq": 1683,
+    "type": "stage",
+    "level": "info",
+    "message": "Writing the resurrection report",
+    "data": {
+      "stage": "report"
+    },
+    "ts": "2026-12-01T14:46:30.195Z"
+  },
+  {
+    "seq": 1684,
+    "type": "status",
+    "level": "info",
+    "message": "Writing the resurrection report",
+    "data": {
+      "health": "REPAIRING",
+      "status": "REPORTING"
+    },
+    "ts": "2026-12-01T14:46:30.199Z"
+  },
+  {
+    "seq": 1685,
+    "type": "status",
+    "level": "info",
+    "message": "Partially revived. 1 verified fix improved the repository, but some steps still fail.",
+    "data": {
+      "health": "PARTIALLY_REVIVED",
+      "status": "COMPLETED"
+    },
+    "ts": "2026-12-01T14:46:30.207Z"
+  },
+  {
+    "seq": 1686,
+    "type": "done",
+    "level": "info",
+    "message": "Partially revived. 1 verified fix improved the repository, but some steps still fail.",
+    "data": {
+      "health": "PARTIALLY_REVIVED"
+    },
+    "ts": "2026-12-01T14:46:30.222Z"
+  }
+]

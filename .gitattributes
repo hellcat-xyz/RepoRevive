@@ -1,0 +1,5 @@
+# Keep LF in the working tree on every OS so Prettier (endOfLine: lf) passes on Windows checkouts too.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

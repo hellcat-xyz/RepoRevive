@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       connectionStatus: conn?.status ?? 'NONE',
       user: { login: user.login, avatarUrl: user.avatarUrl },
       installations,
-      installUrl: gh.slug ? `https://github.com/apps/${gh.slug}/installations/new` : null,
+      installUrl: gh.slug && !gh.scope ? `https://github.com/apps/${gh.slug}/installations/new` : null,
     },
     { headers: { 'cache-control': 'no-store' } },
   );

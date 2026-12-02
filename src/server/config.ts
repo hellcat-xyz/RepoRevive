@@ -56,6 +56,8 @@ const EnvSchema = z.object({
   GITHUB_APP_CLIENT_ID: blankToUndefined(z.string()),
   GITHUB_APP_CLIENT_SECRET: blankToUndefined(z.string()),
   GITHUB_APP_SLUG: blankToUndefined(z.string().regex(/^[A-Za-z0-9-]+$/)),
+  /** Set (e.g. "public_repo") to sign in with an OAuth App instead of a GitHub App; enables forking third-party repos. */
+  GITHUB_OAUTH_SCOPE: blankToUndefined(z.string().regex(/^[a-z_:]+( [a-z_:]+)*$/)),
   APP_BASE_URL: blankToUndefined(z.string().url()),
   SESSION_SECRET: blankToUndefined(z.string().min(32)),
   /** base64 of 32 random bytes. */
@@ -67,6 +69,8 @@ export interface GithubAppConfig {
   clientId: string;
   clientSecret: string;
   slug: string | null;
+  /** OAuth scope to request. Non-null means OAuth App mode (no installations, tokens do not expire). */
+  scope: string | null;
   baseUrl: string;
   sessionSecret: string;
   encryptionKey: Buffer;
@@ -98,6 +102,7 @@ function githubConfig(e: z.infer<typeof EnvSchema>): GithubAppConfig | null {
     clientId: e.GITHUB_APP_CLIENT_ID,
     clientSecret: e.GITHUB_APP_CLIENT_SECRET,
     slug: e.GITHUB_APP_SLUG ?? null,
+    scope: e.GITHUB_OAUTH_SCOPE ?? null,
     baseUrl: e.APP_BASE_URL.replace(/\/$/, ''),
     sessionSecret: e.SESSION_SECRET,
     encryptionKey: key,

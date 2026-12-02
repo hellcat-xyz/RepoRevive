@@ -1,0 +1,10 @@
+RepoRevive verified patch for request/request @ 3c0cddc7c8eb60b470e9519da85896ed7ee0081e
+Contains only fixes that were kept after verification.
+Apply with: git apply request-request-revived.patch
+
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1,1 @@
++legacy-peer-deps=true

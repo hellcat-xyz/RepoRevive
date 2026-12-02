@@ -10,6 +10,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Separate build output for isolated runs (the Playwright suite builds into .next-e2e so a running
+  // `next dev` cannot overwrite its production build). Defaults to Next's standard `.next`.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
   // The project root; avoids Next picking up unrelated lockfiles in parent folders.

@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { jsonError, validJobId } from '@/server/api';
 import { canView, currentUser } from '@/server/auth';
 import { prisma } from '@/server/db';
+import { patchDownload } from '@/server/downloads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,13 +16,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   if (!job || !canView(job, await currentUser(req)))
     return jsonError(404, 'NOT_FOUND', 'No such resurrection.');
-  if (!job.patch) return jsonError(404, 'NO_PATCH', 'This resurrection produced no verified changes.');
-  const filename = `${job.owner}-${job.name}-revived.patch`.replace(/[^A-Za-z0-9._-]/g, '_');
-  const header = `RepoRevive verified patch for ${job.owner}/${job.name}${job.commitSha ? ` @ ${job.commitSha}` : ''}\nApply with: git apply ${filename}\n\n`;
-  return new Response(header + job.patch, {
+  const download = patchDownload(job);
+  if (!download) return jsonError(404, 'NO_PATCH', 'This resurrection produced no verified changes.');
+  return new Response(download.body, {
     headers: {
-      'content-type': 'text/x-patch; charset=utf-8',
-      'content-disposition': `attachment; filename="${filename}"`,
+      'content-type': download.contentType,
+      'content-disposition': `attachment; filename="${download.filename}"`,
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
     },

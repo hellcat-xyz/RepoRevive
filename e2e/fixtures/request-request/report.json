@@ -1,0 +1,3918 @@
+{
+  "repo": {
+    "url": "https://github.com/request/request",
+    "name": "request",
+    "owner": "request",
+    "commitSha": "3c0cddc7c8eb60b470e9519da85896ed7ee0081e",
+    "commitDate": "2020-02-11T15:39:46-08:00"
+  },
+  "intel": {
+    "plan": {
+      "items": [
+        {
+          "id": "P1",
+          "risk": "medium",
+          "title": "Peer dependency conflict (npm 7+ strict peer resolution)",
+          "action": "auto-repair",
+          "reason": "Detected by the install step; an automatic strategy exists and every candidate is verified in the sandbox.",
+          "status": "repaired",
+          "project": "",
+          "category": "peer-conflict",
+          "severity": "high",
+          "dependsOn": [],
+          "fingerprints": [
+            "peer-conflict"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P2",
+          "risk": "high",
+          "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js (19 locations)",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/hardcoded-credential",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:hardcoded-credential:tests/test-oauth.js:114",
+            "secret:hardcoded-credential:tests/test-oauth.js:129",
+            "secret:hardcoded-credential:tests/test-oauth.js:144",
+            "secret:hardcoded-credential:tests/test-oauth.js:159",
+            "secret:hardcoded-credential:tests/test-oauth.js:177",
+            "secret:hardcoded-credential:tests/test-oauth.js:218",
+            "secret:hardcoded-credential:tests/test-oauth.js:219",
+            "secret:hardcoded-credential:tests/test-oauth.js:241",
+            "secret:hardcoded-credential:tests/test-oauth.js:261",
+            "secret:hardcoded-credential:tests/test-oauth.js:262",
+            "secret:hardcoded-credential:tests/test-oauth.js:283",
+            "secret:hardcoded-credential:tests/test-oauth.js:410",
+            "secret:hardcoded-credential:tests/test-oauth.js:411",
+            "secret:hardcoded-credential:tests/test-oauth.js:425",
+            "secret:hardcoded-credential:tests/test-oauth.js:531",
+            "secret:hardcoded-credential:tests/test-oauth.js:532",
+            "secret:hardcoded-credential:tests/test-oauth.js:544",
+            "secret:hardcoded-credential:tests/test-oauth.js:84",
+            "secret:hardcoded-credential:tests/test-oauth.js:99"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P3",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/browser/ssl/server.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/browser/ssl/server.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P4",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/ca/ca.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/ca/ca.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P5",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/ca/client-enc.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/ca/client-enc.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P6",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/ca/client.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/ca/client.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P7",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/ca/localhost.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/ca/localhost.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P8",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/ca/server.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/ca/server.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P9",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/ssl/test.key",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/ssl/test.key:1"
+          ],
+          "conflictsWith": []
+        },
+        {
+          "id": "P10",
+          "risk": "high",
+          "title": "Private key committed to the repository in tests/test-http-signature.js",
+          "action": "human-review",
+          "reason": "Security-sensitive: RepoRevive reports it with evidence but does not rewrite security or authentication code automatically.",
+          "status": "planned",
+          "project": "",
+          "category": "secret/private-key",
+          "severity": "medium",
+          "dependsOn": [],
+          "fingerprints": [
+            "secret:private-key:tests/test-http-signature.js:11"
+          ],
+          "conflictsWith": []
+        }
+      ],
+      "summary": {
+        "aiAssisted": 0,
+        "autoRepair": 1,
+        "humanReview": 9,
+        "informational": 0
+      }
+    },
+    "agents": [
+      {
+        "seq": 1,
+        "kind": "deterministic",
+        "role": "intelligence",
+        "status": "completed",
+        "summary": "Inventoried 122 files in 9 folders; languages JavaScript 74, Shell 5; 1 package(s); 74 files parsed, 95 internal imports, 0 cycle(s), 0 route(s), 0 model(s).",
+        "durationMs": 214
+      },
+      {
+        "seq": 2,
+        "kind": "deterministic",
+        "role": "bug-hunter",
+        "status": "completed",
+        "summary": "27 finding(s): 0 critical, 0 high, 27 medium, 0 low, 0 info. Ecosystems to verify: Node.js / npm.",
+        "durationMs": 213
+      },
+      {
+        "seq": 3,
+        "kind": "deterministic",
+        "role": "planner",
+        "status": "completed",
+        "summary": "Repair plan: 10 item(s): 1 automatic, 9 need human review, 0 informational.",
+        "durationMs": 0
+      },
+      {
+        "seq": 4,
+        "kind": "sandbox",
+        "role": "verifier",
+        "status": "completed",
+        "summary": "Accepted \"Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)\": Now passing: install. (install passed, build skipped, test failed)",
+        "durationMs": 746988,
+        "fingerprint": "peer-conflict"
+      }
+    ],
+    "options": {
+      "autoRepair": true,
+      "deepAnalysis": true
+    },
+    "summary": {
+      "coverage": {
+        "percent": 100,
+        "filesSeen": 122,
+        "durationMs": 213,
+        "notAnalyzed": [],
+        "notExecuted": [],
+        "sourceFiles": 79,
+        "vulnerabilityCheck": "no-lockfile-versions",
+        "sourceFilesAnalyzed": 79,
+        "unsupportedLanguages": []
+      },
+      "packages": 1,
+      "severity": {
+        "low": 0,
+        "high": 0,
+        "info": 0,
+        "medium": 27,
+        "critical": 0
+      },
+      "languages": [
+        {
+          "bytes": 305377,
+          "files": 74,
+          "language": "JavaScript"
+        },
+        {
+          "bytes": 3006,
+          "files": 5,
+          "language": "Shell"
+        }
+      ],
+      "frameworks": [],
+      "architecture": {
+        "edges": 95,
+        "nodes": 74,
+        "cycles": 0,
+        "models": 0,
+        "routes": 0,
+        "modules": 3,
+        "entryPoints": [
+          "index.js"
+        ]
+      },
+      "filesScanned": 79,
+      "monorepoTools": [],
+      "packageManagers": [
+        {
+          "name": "npm",
+          "evidence": "package.json without a lockfile"
+        }
+      ]
+    },
+    "coverage": {
+      "percent": 100,
+      "filesSeen": 122,
+      "durationMs": 213,
+      "notAnalyzed": [],
+      "notExecuted": [],
+      "sourceFiles": 79,
+      "vulnerabilityCheck": "no-lockfile-versions",
+      "sourceFilesAnalyzed": 79,
+      "unsupportedLanguages": []
+    },
+    "findings": [
+      {
+        "file": "tests/test-oauth.js",
+        "line": 114,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:114: 8ldI…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:114",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 114.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 129,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:129: 8197…[redacted 49 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:129",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 129.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 144,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:144: 8197…[redacted 49 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:144",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 144.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 159,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:159: 8197…[redacted 49 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:159",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 159.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 177,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"consumer_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:177: MCD8…[redacted 43 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:177",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 177.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 218,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"consumer_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:218: MCD8…[redacted 43 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:218",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 218.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 219,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:219: x6qp…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:219",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 219.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 241,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:241: x6qp…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:241",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 241.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 261,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"consumer_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:261: MCD8…[redacted 43 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:261",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 261.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 262,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:262: J6zi…[redacted 40 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:262",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 262.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 283,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:283: J6zi…[redacted 40 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:283",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 283.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 410,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"consumer_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:410: MCD8…[redacted 43 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:410",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 410.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 411,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:411: x6qp…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:411",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 411.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 425,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:425: 8ldI…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:425",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 425.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 531,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"consumer_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:531: MCD8…[redacted 43 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:531",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 531.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 532,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"token_secret\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:532: x6qp…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:532",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 532.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 544,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:544: 8ldI…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:544",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 544.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 84,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:84: 8ldI…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:84",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 84.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-oauth.js",
+        "line": 99,
+        "risk": "high",
+        "rule": "secret/hardcoded-credential",
+        "title": "Hard-coded credential \"oauth_token\" in tests/test-oauth.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-oauth.js:99: 8ldI…[redacted 41 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:hardcoded-credential:tests/test-oauth.js:99",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-oauth.js line 99.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/browser/ssl/server.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/browser/ssl/server.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/browser/ssl/server.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/browser/ssl/server.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/browser/ssl/server.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/ca/ca.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/ca/ca.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/ca/ca.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/ca/ca.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/ca/ca.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/ca/client-enc.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/ca/client-enc.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/ca/client-enc.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/ca/client-enc.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/ca/client-enc.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/ca/client.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/ca/client.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/ca/client.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/ca/client.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/ca/client.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/ca/localhost.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/ca/localhost.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/ca/localhost.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/ca/localhost.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/ca/localhost.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/ca/server.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/ca/server.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/ca/server.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/ca/server.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/ca/server.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/ssl/test.key",
+        "line": 1,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/ssl/test.key",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/ssl/test.key:1: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/ssl/test.key:1",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/ssl/test.key line 1.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      },
+      {
+        "file": "tests/test-http-signature.js",
+        "line": 11,
+        "risk": "high",
+        "rule": "secret/private-key",
+        "title": "Private key committed to the repository in tests/test-http-signature.js",
+        "source": "static-analysis",
+        "status": "open",
+        "category": "secret",
+        "evidence": "tests/test-http-signature.js:11: …[redacted 11 chars]",
+        "severity": "medium",
+        "assurance": "probable",
+        "rootCause": "A credential is stored in source control, where anyone with read access (and every fork and clone) can use it.",
+        "confidence": "medium",
+        "fingerprint": "secret:private-key:tests/test-http-signature.js:11",
+        "humanReview": true,
+        "repairClass": "C",
+        "reproduction": "Inspect tests/test-http-signature.js line 11.",
+        "autoRepairSafe": false,
+        "suggestedRepair": "Revoke and rotate the credential with its provider, move it to an environment variable or secret store, and remove it from git history. RepoRevive does not rewrite history or rotate keys.",
+        "requiredVerification": [
+          "manual review",
+          "targeted security test"
+        ]
+      }
+    ],
+    "llmUsage": null,
+    "inventory": {
+      "totals": {
+        "bytes": 505251,
+        "files": 122,
+        "directories": 9
+      },
+      "byClass": {
+        "ci": 1,
+        "docs": 8,
+        "test": 65,
+        "other": 25,
+        "binary": 2,
+        "config": 6,
+        "source": 14,
+        "manifest": 1
+      },
+      "excluded": [
+        {
+          "count": 2,
+          "reason": "binary",
+          "examples": [
+            "tests/googledoodle.jpg",
+            "tests/unicycle.jpg"
+          ]
+        }
+      ],
+      "packages": [
+        {
+          "name": "request",
+          "folder": "",
+          "manifest": "package.json"
+        }
+      ],
+      "languages": [
+        {
+          "bytes": 305377,
+          "files": 74,
+          "language": "JavaScript"
+        },
+        {
+          "bytes": 3006,
+          "files": 5,
+          "language": "Shell"
+        }
+      ],
+      "truncated": null,
+      "frameworks": [],
+      "monorepoTools": [],
+      "packageManagers": [
+        {
+          "name": "npm",
+          "evidence": "package.json without a lockfile"
+        }
+      ]
+    },
+    "architecture": {
+      "hubs": [
+        {
+          "file": "index.js",
+          "importedBy": 56
+        },
+        {
+          "file": "tests/server.js",
+          "importedBy": 21
+        },
+        {
+          "file": "lib/helpers.js",
+          "importedBy": 4
+        },
+        {
+          "file": "lib/cookies.js",
+          "importedBy": 2
+        },
+        {
+          "file": "lib/hawk.js",
+          "importedBy": 2
+        }
+      ],
+      "edges": 95,
+      "nodes": 74,
+      "cycles": [],
+      "models": [],
+      "routes": [],
+      "modules": [
+        {
+          "name": "tests",
+          "role": "tests",
+          "files": 65,
+          "dependsOn": [
+            "(root)",
+            "lib"
+          ],
+          "languages": [
+            "JavaScript",
+            "Shell"
+          ]
+        },
+        {
+          "name": "lib",
+          "role": "source",
+          "files": 11,
+          "dependsOn": [],
+          "languages": [
+            "JavaScript"
+          ]
+        },
+        {
+          "name": "(root)",
+          "role": "source",
+          "files": 3,
+          "dependsOn": [
+            "lib"
+          ],
+          "languages": [
+            "JavaScript",
+            "Shell"
+          ]
+        }
+      ],
+      "symbols": {
+        "classes": 0,
+        "effects": {
+          "env": 2,
+          "logging": 2,
+          "network": 1
+        },
+        "exports": 0,
+        "astFiles": 74,
+        "functions": 110,
+        "topFunctions": [
+          {
+            "file": "lib/getProxyFromURI.js",
+            "kind": "function",
+            "line": 40,
+            "name": "getProxyFromURI",
+            "async": false,
+            "calls": [
+              "uriInNoProxy"
+            ],
+            "params": [
+              "uri"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [
+              "env"
+            ],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 134,
+            "name": "debug",
+            "async": false,
+            "calls": [
+              "console.error",
+              "util.format.apply"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [
+              "logging"
+            ],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 528,
+            "name": "end",
+            "async": false,
+            "calls": [
+              "self._form.pipe",
+              "self._multipart.body.pipe",
+              "isstream",
+              "self.body.pipe",
+              "setContentLength",
+              "Array.isArray",
+              "self.body.forEach",
+              "self.write",
+              "self.end",
+              "console.warn",
+              "self.requestBodyStream.pipe",
+              "self.setHeader"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [
+              "logging"
+            ],
+            "exported": false
+          },
+          {
+            "file": "tests/test-proxy.js",
+            "kind": "function",
+            "line": 82,
+            "name": "addTests",
+            "async": false,
+            "calls": [
+              "runTest"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [
+              "env"
+            ],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect-complex.js",
+            "kind": "function",
+            "line": 65,
+            "name": "doRedirect",
+            "async": false,
+            "calls": [
+              "request",
+              "e.once"
+            ],
+            "params": [
+              "i"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [
+              "network"
+            ],
+            "exported": false
+          },
+          {
+            "file": "index.js",
+            "kind": "function",
+            "line": 24,
+            "name": "initParams",
+            "async": false,
+            "calls": [
+              "extend"
+            ],
+            "params": [
+              "uri",
+              "options",
+              "callback"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "index.js",
+            "kind": "function",
+            "line": 42,
+            "name": "request",
+            "async": false,
+            "calls": [
+              "initParams",
+              "paramsHaveRequestBody"
+            ],
+            "params": [
+              "uri",
+              "options",
+              "callback"
+            ],
+            "parser": "typescript-ast",
+            "throws": true,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "index.js",
+            "kind": "function",
+            "line": 56,
+            "name": "verbFunc",
+            "async": false,
+            "calls": [
+              "verb.toUpperCase"
+            ],
+            "params": [
+              "verb"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "index.js",
+            "kind": "function",
+            "line": 83,
+            "name": "wrapRequestMethod",
+            "async": false,
+            "calls": [],
+            "params": [
+              "method",
+              "options",
+              "requester",
+              "verb"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/auth.js",
+            "kind": "function",
+            "line": 10,
+            "name": "Auth",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/auth.js",
+            "kind": "arrow",
+            "line": 81,
+            "name": "ha1Compute",
+            "async": false,
+            "calls": [
+              "md5",
+              "algorithm.toLowerCase"
+            ],
+            "params": [
+              "algorithm",
+              "user",
+              "realm",
+              "pass",
+              "nonce",
+              "cnonce"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/cookies.js",
+            "kind": "function",
+            "line": 19,
+            "name": "RequestJar",
+            "async": false,
+            "calls": [],
+            "params": [
+              "store"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/getProxyFromURI.js",
+            "kind": "function",
+            "line": 3,
+            "name": "formatHostname",
+            "async": false,
+            "calls": [
+              "hostname.replace.toLowerCase",
+              "hostname.replace"
+            ],
+            "params": [
+              "hostname"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/getProxyFromURI.js",
+            "kind": "function",
+            "line": 8,
+            "name": "parseNoProxyZone",
+            "async": false,
+            "calls": [
+              "zone.trim.toLowerCase",
+              "zone.trim",
+              "zone.split",
+              "formatHostname",
+              "zone.indexOf"
+            ],
+            "params": [
+              "zone"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/getProxyFromURI.js",
+            "kind": "function",
+            "line": 19,
+            "name": "uriInNoProxy",
+            "async": false,
+            "calls": [
+              "formatHostname",
+              "noProxy.split",
+              "noProxyList.map.some",
+              "noProxyList.map"
+            ],
+            "params": [
+              "uri",
+              "noProxy"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/har.js",
+            "kind": "function",
+            "line": 8,
+            "name": "Har",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/har.js",
+            "kind": "function",
+            "line": 63,
+            "name": "some",
+            "async": false,
+            "calls": [
+              "arr.some"
+            ],
+            "params": [
+              "arr"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/har.js",
+            "kind": "function",
+            "line": 159,
+            "name": "test",
+            "async": false,
+            "calls": [
+              "req.postData.mimeType.indexOf"
+            ],
+            "params": [
+              "type"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/hawk.js",
+            "kind": "function",
+            "line": 5,
+            "name": "randomString",
+            "async": false,
+            "calls": [
+              "crypto.randomBytes",
+              "Math.ceil",
+              "buffer.toString.replace.replace.replace",
+              "buffer.toString.replace.replace",
+              "buffer.toString.replace",
+              "buffer.toString",
+              "string.slice"
+            ],
+            "params": [
+              "size"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/hawk.js",
+            "kind": "function",
+            "line": 12,
+            "name": "calculatePayloadHash",
+            "async": false,
+            "calls": [
+              "crypto.createHash",
+              "hash.update",
+              "trim.toLowerCase",
+              "trim",
+              "contentType.split",
+              "hash.digest"
+            ],
+            "params": [
+              "payload",
+              "algorithm",
+              "contentType"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 11,
+            "name": "paramsHaveRequestBody",
+            "async": false,
+            "calls": [],
+            "params": [
+              "params"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 20,
+            "name": "safeStringify",
+            "async": false,
+            "calls": [
+              "JSON.stringify",
+              "jsonSafeStringify"
+            ],
+            "params": [
+              "obj",
+              "replacer"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 30,
+            "name": "md5",
+            "async": false,
+            "calls": [
+              "crypto.createHash.update.digest",
+              "crypto.createHash.update",
+              "crypto.createHash"
+            ],
+            "params": [
+              "str"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 34,
+            "name": "isReadStream",
+            "async": false,
+            "calls": [],
+            "params": [
+              "rs"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 38,
+            "name": "toBase64",
+            "async": false,
+            "calls": [
+              "Buffer.from.toString",
+              "Buffer.from"
+            ],
+            "params": [
+              "str"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 42,
+            "name": "copy",
+            "async": false,
+            "calls": [
+              "Object.keys.forEach",
+              "Object.keys"
+            ],
+            "params": [
+              "obj"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/helpers.js",
+            "kind": "function",
+            "line": 50,
+            "name": "version",
+            "async": false,
+            "calls": [
+              "process.version.replace.split",
+              "process.version.replace",
+              "parseInt"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/multipart.js",
+            "kind": "function",
+            "line": 8,
+            "name": "Multipart",
+            "async": false,
+            "calls": [
+              "uuid"
+            ],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/multipart.js",
+            "kind": "function",
+            "line": 70,
+            "name": "add",
+            "async": false,
+            "calls": [
+              "part.toString",
+              "body.append",
+              "body.push",
+              "Buffer.from"
+            ],
+            "params": [
+              "part"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/oauth.js",
+            "kind": "function",
+            "line": 11,
+            "name": "OAuth",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/querystring.js",
+            "kind": "function",
+            "line": 6,
+            "name": "Querystring",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/redirect.js",
+            "kind": "function",
+            "line": 6,
+            "name": "Redirect",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 34,
+            "name": "constructProxyHost",
+            "async": false,
+            "calls": [],
+            "params": [
+              "uriObject"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 50,
+            "name": "constructProxyHeaderWhiteList",
+            "async": false,
+            "calls": [
+              "proxyHeaderWhiteList.reduce",
+              "Object.keys.filter.reduce",
+              "Object.keys.filter",
+              "Object.keys"
+            ],
+            "params": [
+              "headers",
+              "proxyHeaderWhiteList"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 67,
+            "name": "constructTunnelOptions",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request",
+              "proxyHeaders"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 92,
+            "name": "constructTunnelFnName",
+            "async": false,
+            "calls": [
+              "join"
+            ],
+            "params": [
+              "uri",
+              "proxy"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 98,
+            "name": "getTunnelFn",
+            "async": false,
+            "calls": [
+              "constructTunnelFnName"
+            ],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "lib/tunnel.js",
+            "kind": "function",
+            "line": 105,
+            "name": "Tunnel",
+            "async": false,
+            "calls": [],
+            "params": [
+              "request"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 43,
+            "name": "filterForNonReserved",
+            "async": false,
+            "calls": [
+              "reserved.indexOf"
+            ],
+            "params": [
+              "reserved",
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 57,
+            "name": "filterOutReservedFunctions",
+            "async": false,
+            "calls": [
+              "reserved.indexOf"
+            ],
+            "params": [
+              "reserved",
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 73,
+            "name": "requestToJSON",
+            "async": false,
+            "calls": [],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 83,
+            "name": "responseToJSON",
+            "async": false,
+            "calls": [
+              "requestToJSON.call"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 93,
+            "name": "Request",
+            "async": false,
+            "calls": [
+              "self._har.options",
+              "stream.Stream.call",
+              "Object.keys",
+              "filterForNonReserved",
+              "extend",
+              "filterOutReservedFunctions",
+              "self.init"
+            ],
+            "params": [
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 322,
+            "name": "appendFormValue",
+            "async": false,
+            "calls": [
+              "value.hasOwnProperty",
+              "requestForm.append"
+            ],
+            "params": [
+              "key",
+              "value"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "function",
+            "line": 419,
+            "name": "setContentLength",
+            "async": false,
+            "calls": [
+              "isTypedArray",
+              "Buffer.from",
+              "self.hasHeader",
+              "Buffer.byteLength",
+              "Array.isArray",
+              "self.body.reduce",
+              "self.setHeader",
+              "self.emit"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 788,
+            "name": "onLookupTiming",
+            "async": false,
+            "calls": [
+              "now"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 792,
+            "name": "onConnectTiming",
+            "async": false,
+            "calls": [
+              "now"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 807,
+            "name": "setReqTimeout",
+            "async": false,
+            "calls": [
+              "self.req.setTimeout"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 829,
+            "name": "onReqSockConnect",
+            "async": false,
+            "calls": [
+              "socket.removeListener",
+              "self.clearTimeout",
+              "setReqTimeout"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 966,
+            "name": "addCookie",
+            "async": false,
+            "calls": [
+              "targetCookieJar.setCookie",
+              "self.emit"
+            ],
+            "params": [
+              "cookie"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "request.js",
+            "kind": "arrow",
+            "line": 1001,
+            "name": "noBody",
+            "async": false,
+            "calls": [],
+            "params": [
+              "code"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/server.js",
+            "kind": "arrow",
+            "line": 85,
+            "name": "l",
+            "async": false,
+            "calls": [
+              "req.on"
+            ],
+            "params": [
+              "req",
+              "resp"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/server.js",
+            "kind": "arrow",
+            "line": 106,
+            "name": "l",
+            "async": false,
+            "calls": [
+              "req.on"
+            ],
+            "params": [
+              "req",
+              "resp"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/server.js",
+            "kind": "arrow",
+            "line": 124,
+            "name": "l",
+            "async": false,
+            "calls": [
+              "resp.writeHead",
+              "resp.write",
+              "resp.end"
+            ],
+            "params": [
+              "req",
+              "resp"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/server.js",
+            "kind": "arrow",
+            "line": 133,
+            "name": "l",
+            "async": false,
+            "calls": [
+              "resp.writeHead",
+              "chunks.forEach",
+              "resp.end"
+            ],
+            "params": [
+              "req",
+              "resp"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-agent.js",
+            "kind": "function",
+            "line": 22,
+            "name": "httpAgent",
+            "async": false,
+            "calls": [],
+            "params": [
+              "t",
+              "options",
+              "req"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-agent.js",
+            "kind": "function",
+            "line": 42,
+            "name": "foreverAgent",
+            "async": false,
+            "calls": [],
+            "params": [
+              "t",
+              "options",
+              "req"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-baseUrl.js",
+            "kind": "function",
+            "line": 20,
+            "name": "addTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "baseUrl",
+              "uri",
+              "expected"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-baseUrl.js",
+            "kind": "function",
+            "line": 31,
+            "name": "addTests",
+            "async": false,
+            "calls": [
+              "addTest"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-body.js",
+            "kind": "function",
+            "line": 16,
+            "name": "addTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "data"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-cookies.js",
+            "kind": "arrow",
+            "line": 119,
+            "name": "Store",
+            "async": false,
+            "calls": [],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-digest-auth.js",
+            "kind": "function",
+            "line": 8,
+            "name": "makeHeader",
+            "async": false,
+            "calls": [
+              "join.call"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-digest-auth.js",
+            "kind": "function",
+            "line": 12,
+            "name": "makeHeaderRegex",
+            "async": false,
+            "calls": [
+              "makeHeader.apply"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-digest-auth.js",
+            "kind": "function",
+            "line": 16,
+            "name": "md5",
+            "async": false,
+            "calls": [
+              "crypto.createHash.update.digest",
+              "crypto.createHash.update",
+              "crypto.createHash"
+            ],
+            "params": [
+              "str"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-form-data-error.js",
+            "kind": "arrow",
+            "line": 48,
+            "name": "sendStreamRequest",
+            "async": false,
+            "calls": [
+              "request.post"
+            ],
+            "params": [
+              "stream"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-form-data.js",
+            "kind": "function",
+            "line": 10,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "path.join",
+              "http.createServer",
+              "server.listen"
+            ],
+            "params": [
+              "t",
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-form-urlencoded.js",
+            "kind": "function",
+            "line": 7,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "http.createServer",
+              "server.listen"
+            ],
+            "params": [
+              "t",
+              "options",
+              "index"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-hawk.js",
+            "kind": "function",
+            "line": 151,
+            "name": "authenticate",
+            "async": false,
+            "calls": [
+              "req.headers.authorization.match",
+              "assert.equal",
+              "replace",
+              "req.headers.host.split",
+              "hawk.calculateMac"
+            ],
+            "params": [
+              "req"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 39,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "path",
+              "requestObj",
+              "serverAssertFn"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 55,
+            "name": "addTests",
+            "async": false,
+            "calls": [
+              "runTest",
+              "request.jar",
+              "jar.setCookie",
+              "jar2.setCookie"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 127,
+            "name": "handledata",
+            "async": false,
+            "calls": [
+              "d.slice.toString",
+              "d.slice",
+              "ondata.apply"
+            ],
+            "params": [
+              "d",
+              "start",
+              "end"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 139,
+            "name": "checkHostHeader",
+            "async": false,
+            "calls": [
+              "t.ok",
+              "test",
+              "util.format",
+              "rawData.trim.replace",
+              "rawData.trim"
+            ],
+            "params": [
+              "host"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "arrow",
+            "line": 229,
+            "name": "isExpectedHeaderCharacterError",
+            "async": false,
+            "calls": [],
+            "params": [
+              "headerName",
+              "err"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 275,
+            "name": "handledata",
+            "async": false,
+            "calls": [
+              "d.slice.toString",
+              "d.slice",
+              "ondata.apply"
+            ],
+            "params": [
+              "d",
+              "start",
+              "end"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-headers.js",
+            "kind": "function",
+            "line": 287,
+            "name": "checkHostHeader",
+            "async": false,
+            "calls": [
+              "t.ok",
+              "test",
+              "util.format",
+              "rawData.trim.replace",
+              "rawData.trim"
+            ],
+            "params": [
+              "host"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-httpModule.js",
+            "kind": "function",
+            "line": 12,
+            "name": "clearFauxRequests",
+            "async": false,
+            "calls": [],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-httpModule.js",
+            "kind": "function",
+            "line": 16,
+            "name": "wrapRequest",
+            "async": false,
+            "calls": [
+              "Object.keys.forEach",
+              "Object.keys"
+            ],
+            "params": [
+              "name",
+              "module"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-httpModule.js",
+            "kind": "function",
+            "line": 69,
+            "name": "runTests",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "httpModules"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-https.js",
+            "kind": "function",
+            "line": 22,
+            "name": "runAllTests",
+            "async": false,
+            "calls": [
+              "tape",
+              "runTest",
+              "server.createGetResponse",
+              "server.createChunkResponse",
+              "Buffer.from",
+              "server.createPostValidator",
+              "JSON.stringify"
+            ],
+            "params": [
+              "strict",
+              "s"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-https.js",
+            "kind": "function",
+            "line": 31,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "test"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-json-request.js",
+            "kind": "function",
+            "line": 15,
+            "name": "testJSONValue",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "testId",
+              "value"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-json-request.js",
+            "kind": "function",
+            "line": 34,
+            "name": "testJSONValueReviver",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "testId",
+              "value",
+              "reviver",
+              "revivedValue"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-json-request.js",
+            "kind": "function",
+            "line": 54,
+            "name": "testJSONValueReplacer",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "testId",
+              "value",
+              "replacer",
+              "replacedValue"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-multipart-encoding.js",
+            "kind": "function",
+            "line": 85,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "http.createServer",
+              "server.listen"
+            ],
+            "params": [
+              "t",
+              "test"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-multipart.js",
+            "kind": "function",
+            "line": 9,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "path.join",
+              "http.createServer",
+              "server.listen"
+            ],
+            "params": [
+              "t",
+              "a"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-oauth.js",
+            "kind": "function",
+            "line": 11,
+            "name": "getSignature",
+            "async": false,
+            "calls": [
+              "r.headers.Authorization.slice.replace.split.forEach",
+              "r.headers.Authorization.slice.replace.split",
+              "r.headers.Authorization.slice.replace",
+              "r.headers.Authorization.slice",
+              "decodeURIComponent"
+            ],
+            "params": [
+              "r"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-params.js",
+            "kind": "function",
+            "line": 9,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "test"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-pipes.js",
+            "kind": "function",
+            "line": 40,
+            "name": "ValidationStream",
+            "async": false,
+            "calls": [
+              "on"
+            ],
+            "params": [
+              "t",
+              "str"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-pipes.js",
+            "kind": "function",
+            "line": 213,
+            "name": "testPipeFromFile",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "testName",
+              "hasContentLength"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-proxy.js",
+            "kind": "function",
+            "line": 37,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "options",
+              "responseHandler"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-qs.js",
+            "kind": "function",
+            "line": 14,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-qs.js",
+            "kind": "function",
+            "line": 52,
+            "name": "esc",
+            "async": false,
+            "calls": [
+              "str.replace.replace",
+              "str.replace"
+            ],
+            "params": [
+              "str"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect-auth.js",
+            "kind": "function",
+            "line": 46,
+            "name": "handleRequests",
+            "async": false,
+            "calls": [
+              "forEach"
+            ],
+            "params": [
+              "srv"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect-auth.js",
+            "kind": "function",
+            "line": 69,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "redir",
+              "expectAuth"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect-auth.js",
+            "kind": "function",
+            "line": 83,
+            "name": "addTests",
+            "async": false,
+            "calls": [
+              "runTest",
+              "redirect.from.to",
+              "redirect.from"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect-complex.js",
+            "kind": "function",
+            "line": 16,
+            "name": "bouncy",
+            "async": false,
+            "calls": [
+              "Object.keys.forEach",
+              "Object.keys",
+              "s.on"
+            ],
+            "params": [
+              "s",
+              "serverUrl"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 30,
+            "name": "createRedirectEndpoint",
+            "async": false,
+            "calls": [
+              "s.on"
+            ],
+            "params": [
+              "code",
+              "label",
+              "landing"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 41,
+            "name": "createLandingEndpoint",
+            "async": false,
+            "calls": [
+              "s.on"
+            ],
+            "params": [
+              "landing"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 52,
+            "name": "bouncer",
+            "async": false,
+            "calls": [
+              "createRedirectEndpoint",
+              "createLandingEndpoint"
+            ],
+            "params": [
+              "code",
+              "label",
+              "hops"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 305,
+            "name": "filterDouble",
+            "async": false,
+            "calls": [
+              "indexOf"
+            ],
+            "params": [
+              "response"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 325,
+            "name": "filterTreble",
+            "async": false,
+            "calls": [
+              "indexOf"
+            ],
+            "params": [
+              "response"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-redirect.js",
+            "kind": "function",
+            "line": 412,
+            "name": "FakeAgent",
+            "async": false,
+            "calls": [],
+            "params": [
+              "agentOptions"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-rfc3986.js",
+            "kind": "function",
+            "line": 7,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "http.createServer",
+              "server.listen"
+            ],
+            "params": [
+              "t",
+              "options"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-timeout.js",
+            "kind": "function",
+            "line": 3,
+            "name": "checkErrCode",
+            "async": false,
+            "calls": [
+              "t.notEqual",
+              "t.ok"
+            ],
+            "params": [
+              "t",
+              "err"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-timeout.js",
+            "kind": "function",
+            "line": 9,
+            "name": "checkEventHandlers",
+            "async": false,
+            "calls": [
+              "socket.listeners",
+              "t.ok"
+            ],
+            "params": [
+              "t",
+              "socket"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-timeout.js",
+            "kind": "function",
+            "line": 154,
+            "name": "getNonRoutable",
+            "async": false,
+            "calls": [],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": true,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-tunnel.js",
+            "kind": "function",
+            "line": 49,
+            "name": "event",
+            "async": false,
+            "calls": [
+              "events.push",
+              "util.format.apply"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-tunnel.js",
+            "kind": "function",
+            "line": 53,
+            "name": "setListeners",
+            "async": false,
+            "calls": [
+              "server.on"
+            ],
+            "params": [
+              "server",
+              "type"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-tunnel.js",
+            "kind": "function",
+            "line": 117,
+            "name": "runTest",
+            "async": false,
+            "calls": [
+              "tape"
+            ],
+            "params": [
+              "name",
+              "opts",
+              "expected"
+            ],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          },
+          {
+            "file": "tests/test-tunnel.js",
+            "kind": "function",
+            "line": 132,
+            "name": "addTests",
+            "async": false,
+            "calls": [
+              "runTest"
+            ],
+            "params": [],
+            "parser": "typescript-ast",
+            "throws": false,
+            "effects": [],
+            "exported": false
+          }
+        ],
+        "asyncFunctions": 0,
+        "lineScannedFiles": 0
+      },
+      "authFiles": [
+        "lib/auth.js"
+      ],
+      "testLinks": [
+        {
+          "test": "tests/test-agent.js",
+          "sources": [
+            "index.js",
+            "lib/helpers.js"
+          ]
+        },
+        {
+          "test": "tests/test-agentOptions.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-api.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-aws.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-baseUrl.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-basic-auth.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-bearer-auth.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-body.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-cookies.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-defaults.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-digest-auth.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-emptyBody.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-errors.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-event-forwarding.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-follow-all-303.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-follow-all.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-form-data-error.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-form-data.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-form-urlencoded.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-form.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-gzip.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-har.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-hawk.js",
+          "sources": [
+            "index.js",
+            "lib/hawk.js"
+          ]
+        },
+        {
+          "test": "tests/test-headers.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-http-signature.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-httpModule.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-https.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-isUrl.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-json-request.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-localAddress.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-multipart-encoding.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-multipart.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-node-debug.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-oauth.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-onelineproxy.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-option-reuse.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-options-convenience-method.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-params.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-piped-redirect.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-pipes.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-pool.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-promise.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-proxy-connect.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-proxy.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-qs.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-redirect-auth.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-redirect-complex.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-redirect.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-rfc3986.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-stream.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-timeout.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-timing.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-toJSON.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-tunnel.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/test-unix.js",
+          "sources": [
+            "index.js"
+          ]
+        },
+        {
+          "test": "tests/browser/test.js",
+          "sources": [
+            "index.js"
+          ]
+        }
+      ],
+      "entryPoints": [
+        "index.js"
+      ],
+      "parsedFiles": 74,
+      "crossPackage": [],
+      "unreferenced": [],
+      "unresolvedExternal": 216
+    },
+    "limitsReached": []
+  },
+  "patch": {
+    "files": 1,
+    "additions": 1,
+    "deletions": 0
+  },
+  "health": "PARTIALLY_REVIVED",
+  "runtime": {
+    "final": "node:22",
+    "baseline": "node:22"
+  },
+  "version": 1,
+  "analysis": {
+    "scripts": {
+      "lint": "standard",
+      "test": "npm run lint && npm run test-ci && npm run test-browser",
+      "test-ci": "taper tests/test-*.js",
+      "test-cov": "nyc --reporter=lcov tape tests/test-*.js",
+      "test-browser": "node tests/browser/start.js"
+    },
+    "hasBuild": false,
+    "hasTests": true,
+    "warnings": [],
+    "ecosystem": "npm",
+    "fileCount": 122,
+    "languages": [
+      {
+        "files": 74,
+        "extension": "js"
+      },
+      {
+        "files": 2,
+        "extension": "json"
+      }
+    ],
+    "lockfiles": [],
+    "workflows": [],
+    "frameworks": [],
+    "isMonorepo": false,
+    "description": "Simplified HTTP request client.",
+    "projectName": "request",
+    "dependencies": [
+      {
+        "name": "aws-sign2",
+        "range": "~0.7.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "aws4",
+        "range": "^1.8.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "caseless",
+        "range": "~0.12.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "combined-stream",
+        "range": "~1.0.6",
+        "section": "dependencies"
+      },
+      {
+        "name": "extend",
+        "range": "~3.0.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "forever-agent",
+        "range": "~0.6.1",
+        "section": "dependencies"
+      },
+      {
+        "name": "form-data",
+        "range": "~2.3.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "har-validator",
+        "range": "~5.1.3",
+        "section": "dependencies"
+      },
+      {
+        "name": "http-signature",
+        "range": "~1.2.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "is-typedarray",
+        "range": "~1.0.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "isstream",
+        "range": "~0.1.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "json-stringify-safe",
+        "range": "~5.0.1",
+        "section": "dependencies"
+      },
+      {
+        "name": "mime-types",
+        "range": "~2.1.19",
+        "section": "dependencies"
+      },
+      {
+        "name": "oauth-sign",
+        "range": "~0.9.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "performance-now",
+        "range": "^2.1.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "qs",
+        "range": "~6.5.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "safe-buffer",
+        "range": "^5.1.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "tough-cookie",
+        "range": "~2.5.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "tunnel-agent",
+        "range": "^0.6.0",
+        "section": "dependencies"
+      },
+      {
+        "name": "uuid",
+        "range": "^3.3.2",
+        "section": "dependencies"
+      },
+      {
+        "name": "bluebird",
+        "range": "^3.2.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "browserify",
+        "range": "^13.0.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "browserify-istanbul",
+        "range": "^2.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "buffer-equal",
+        "range": "^1.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "codecov",
+        "range": "^3.0.4",
+        "section": "devDependencies"
+      },
+      {
+        "name": "coveralls",
+        "range": "^3.0.2",
+        "section": "devDependencies"
+      },
+      {
+        "name": "function-bind",
+        "range": "^1.0.2",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma",
+        "range": "^3.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma-browserify",
+        "range": "^5.0.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma-cli",
+        "range": "^1.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma-coverage",
+        "range": "^1.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma-phantomjs-launcher",
+        "range": "^1.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "karma-tap",
+        "range": "^3.0.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "nyc",
+        "range": "^14.1.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "phantomjs-prebuilt",
+        "range": "^2.1.3",
+        "section": "devDependencies"
+      },
+      {
+        "name": "rimraf",
+        "range": "^2.2.8",
+        "section": "devDependencies"
+      },
+      {
+        "name": "server-destroy",
+        "range": "^1.0.1",
+        "section": "devDependencies"
+      },
+      {
+        "name": "standard",
+        "range": "^9.0.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "tape",
+        "range": "^4.6.0",
+        "section": "devDependencies"
+      },
+      {
+        "name": "taper",
+        "range": "^0.5.0",
+        "section": "devDependencies"
+      }
+    ],
+    "testFramework": "karma",
+    "packageManager": "npm",
+    "lockfileVersion": null,
+    "runtimeDeclarations": [
+      {
+        "value": ">= 6",
+        "source": "package.json#engines.node"
+      }
+    ]
+  },
+  "attempts": [
+    {
+      "seq": 1,
+      "diff": "diff --git a/.npmrc b/.npmrc\nnew file mode 100644\n--- /dev/null\n+++ b/.npmrc\n@@ -0,0 +1,1 @@\n+legacy-peer-deps=true\n",
+      "files": [
+        ".npmrc"
+      ],
+      "title": "Restore npm 6 peer-dependency behaviour (.npmrc legacy-peer-deps)",
+      "reason": "Now passing: install.",
+      "status": "VERIFIED",
+      "issueKind": "peer-conflict",
+      "rationale": "npm 7+ refuses to install when peer dependency ranges conflict. The project predates that rule, so `legacy-peer-deps=true` reproduces the resolution its authors originally used without changing any versions.",
+      "durationMs": 746993,
+      "strategyId": "npmrc-legacy-peer-deps",
+      "fingerprint": "peer-conflict",
+      "verification": {
+        "score": 70,
+        "steps": {
+          "test": {
+            "status": "failed"
+          },
+          "build": {
+            "status": "skipped",
+            "skipReason": "not-applicable"
+          },
+          "install": {
+            "status": "passed"
+          }
+        },
+        "runtime": "node:22"
+      }
+    },
+    {
+      "seq": 2,
+      "files": [],
+      "title": "Manual follow-up: The test suite failed",
+      "reason": "Not applied: no automatic fix could be verified for this issue.",
+      "status": "SUGGESTED",
+      "issueKind": "test-failure",
+      "rationale": "The test suite ran and reported failing tests. RepoRevive never removes or skips tests to make them pass. Review the failing tests: they may reveal real regressions from dependency drift.",
+      "durationMs": 0,
+      "strategyId": "manual",
+      "fingerprint": "test-failure:3bevh0"
+    }
+  ],
+  "coverage": {
+    "level": "failing",
+    "steps": {
+      "test": "failed",
+      "build": "not-applicable",
+      "install": "passed"
+    },
+    "limitations": [
+      "The project has no build/compile step that could be checked.",
+      "At least one verification step still fails."
+    ],
+    "testedFunctionally": false
+  },
+  "headline": "Partially revived. 1 verified fix improved the repository, but some steps still fail.",
+  "warnings": [
+    "Deprecated: tap@0.1.4: Versions of tap before v18 are no longer maintained. Please upgrade.",
+    "Deprecated: sprintf@0.1.5: The sprintf package is deprecated in favor of sprintf-js.",
+    "Deprecated: resolve-url@0.2.1: https://github.com/lydell/resolve-url#deprecated",
+    "Deprecated: urix@0.1.0: Please see https://github.com/lydell/urix#deprecated",
+    "Deprecated: source-map-url@0.4.1: See https://github.com/lydell/source-map-url#deprecated",
+    "Deprecated: date-format@1.2.0: 1.x is no longer supported. Please upgrade to 4.x or higher.",
+    "Deprecated: path-dirname@1.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",
+    "Deprecated: glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me",
+    "Deprecated: inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.",
+    "Deprecated: rimraf@2.7.1: Rimraf versions prior to v4 are no longer supported",
+    "Deprecated: source-map-resolve@0.5.3: See https://github.com/lydell/source-map-resolve#deprecated",
+    "Deprecated: har-validator@5.1.5: this library is no longer supported",
+    "Deprecated: rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported",
+    "Deprecated: glob@5.0.15: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me",
+    "Deprecated: circular-json@0.5.9: CircularJSON is in maintenance only, flatted is its successor.",
+    "Deprecated: circular-json@0.3.3: CircularJSON is in maintenance only, flatted is its successor.",
+    "Deprecated: karma-phantomjs-launcher@1.0.4: PhantomJS development have stopped, use puppeteer or similar",
+    "Deprecated: phantomjs-prebuilt@2.1.16: this package is now deprecated",
+    "Deprecated: streamroller@0.7.0: 0.x is no longer supported. Please upgrade to 3.x or higher.",
+    "Deprecated: argv@0.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.",
+    "Deprecated: uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).",
+    "Deprecated: request@2.88.2: request has been deprecated, see https://github.com/request/request/issues/3142",
+    "Deprecated: log4js@3.0.6: 3.x is no longer supported. Please upgrade to 6.x or higher.",
+    "Deprecated: istanbul@0.4.5: This module is no longer maintained, try this instead:",
+    "Deprecated: npm i nyc",
+    "Deprecated: Visit https://istanbul.js.org/integrations for other alternatives.",
+    "Deprecated: uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).",
+    "Deprecated: eslint@3.18.0: This version is no longer supported. Please see https://eslint.org/version-support for other options.",
+    "Deprecated: core-js@2.6.12: core-js@<3.23.3 is no longer maintained and not recommended for usage due to the number of issues. Because of the V8 engine whims, feature detection in old core-js versions could cause a slowdown up to 100x even if nothing is polyfilled. Some versions have web compatibility issues. P"
+  ],
+  "detection": {
+    "evidence": [
+      "package.json",
+      "build/test scripts"
+    ],
+    "ambiguous": false,
+    "ecosystem": "npm",
+    "candidates": [
+      {
+        "evidence": [
+          "package.json",
+          "build/test scripts"
+        ],
+        "ecosystem": "npm",
+        "confidence": 0.8
+      }
+    ],
+    "confidence": 0.8
+  },
+  "ecosystem": "npm",
+  "durationMs": 1384253,
+  "rootCauses": [
+    {
+      "kind": "peer-conflict",
+      "step": "install",
+      "cause": "npm 7 and later treat conflicting peer dependency ranges as a hard error. Older projects installed fine under npm 6, which only warned.",
+      "title": "Peer dependency conflict (npm 7+ strict peer resolution)",
+      "evidence": "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree\nnpm error\nnpm error While resolving: request@2.88.1\nnpm error Found: karma@3.1.4\nnpm error node_modules/karma\nnpm error   dev karma@\"^3.0.0\" from the root project\nnpm error\nnpm error Could not resolve dependency:\nnpm error peer karma@\"1.x.x || 2.x.x\" from karma-tap@3.2.1\nnpm error node_modules/karma-tap\nnpm error   dev karma-tap@\"^3.0.1\" from the root project",
+      "resolved": true
+    }
+  ],
+  "generatedAt": "2026-12-01T14:46:30.194Z",
+  "verification": {
+    "final": {
+      "score": 70,
+      "steps": {
+        "test": {
+          "status": "failed",
+          "command": "npm test",
+          "logTail": "      Error: should be equivalent\n          at Test.assert [as _assert] (/workspace/node_modules/tape/lib/test.js:443:48)\n          at Test.bound [as _assert] (/workspace/node_modules/tape/lib/test.js:89:17)\n          at Test.tapeDeepEqual (/workspace/node_modules/tape/lib/test.js:641:7)\n          at Test.bound [as deepEqual] (/workspace/node_modules/tape/lib/test.js:89:17)\n          at Request._callback (/workspace/tests/test-tunnel.js:125:9)\n          at self.callback (/workspace/request.js:185:22)\n          at Request.emit (node:events:519:28)\n          at Request.onRequestError (/workspace/request.js:877:8)\n          at ClientRequest.emit (node:events:519:28)\n          at emitErrorEvent (node:_http_client:108:11)\n  ...\n\u001b[34m# https over http, tunnel=false\u001b[39m\nnode:events:497\n      throw er; // Unhandled 'error' event\n      ^\n\nError: certificate has expired\n    at TLSSocket.onConnectSecure (node:internal/tls/wrap:1787:34)\n    at TLSSocket.emit (node:events:519:28)\n    at TLSSocket._finishInit (node:internal/tls/wrap:1176:8)\n    at ssl.onhandshakedone (node:internal/tls/wrap:962:12)\nEmitted 'error' event on Request instance at:\n    at Request.onerror (node:internal/streams/legacy:63:12)\n    at Request.emit (node:events:519:28)\n    at Request.onRequestError (/workspace/request.js:877:8)\n    at ClientRequest.emit (node:events:519:28)\n    at emitErrorEvent (node:_http_client:108:11)\n    at TLSSocket.socketErrorListener (node:_http_client:575:5)\n    at TLSSocket.emit (node:events:519:28)\n    at emitErrorNT (node:internal/streams/destroy:170:8)\n    at emitErrorCloseNT (node:internal/streams/destroy:129:3)\n    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {\n  code: 'CERT_HAS_EXPIRED'\n}\n\nNode.js v22.23.5\n\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [object Object] \n\twanted: [object Object]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [ 'err certificate has expired' ] \n\twanted: [ 'https proxy to http', 'http response', '200 http ok' ]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [ 'err certificate has expired' ] \n\twanted: [ 'https proxy to http', 'http response', '200 http ok' ]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [object Object] \n\twanted: [object Object]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\n\u001b[32mok test-unix.js ..................... 6/6\u001b[39m\n\u001b[31mtotal ......................... 1444/1471\n\nnot ok\u001b[39m\n",
+          "durationMs": 362625
+        },
+        "build": {
+          "status": "skipped",
+          "logTail": "",
+          "durationMs": 0,
+          "skipReason": "not-applicable"
+        },
+        "install": {
+          "status": "passed",
+          "command": "rm -rf node_modules && npm install --no-package-lock --no-audit --no-fund --no-update-notifier",
+          "logTail": "npm warn EBADENGINE Unsupported engine {\nnpm warn EBADENGINE   package: 'karma-cli@1.0.1',\nnpm warn EBADENGINE   required: { node: '0.10 || 0.12 || 4 || 5 || 6' },\nnpm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }\nnpm warn EBADENGINE }\nnpm warn deprecated tap@0.1.4: Versions of tap before v18 are no longer maintained. Please upgrade.\nnpm warn deprecated path-dirname@1.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.\nnpm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.\nnpm warn deprecated source-map-url@0.4.1: See https://github.com/lydell/source-map-url#deprecated\nnpm warn deprecated rimraf@2.7.1: Rimraf versions prior to v4 are no longer supported\nnpm warn deprecated rimraf@2.6.3: Rimraf versions prior to v4 are no longer supported\nnpm warn deprecated sprintf@0.1.5: The sprintf package is deprecated in favor of sprintf-js.\nnpm warn deprecated urix@0.1.0: Please see https://github.com/lydell/urix#deprecated\nnpm warn deprecated resolve-url@0.2.1: https://github.com/lydell/resolve-url#deprecated\nnpm warn deprecated date-format@1.2.0: 1.x is no longer supported. Please upgrade to 4.x or higher.\nnpm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\nnpm warn deprecated har-validator@5.1.5: this library is no longer supported\nnpm warn deprecated glob@5.0.15: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\nnpm warn deprecated source-map-resolve@0.5.3: See https://github.com/lydell/source-map-resolve#deprecated\nnpm warn deprecated circular-json@0.5.9: CircularJSON is in maintenance only, flatted is its successor.\nnpm warn deprecated circular-json@0.3.3: CircularJSON is in maintenance only, flatted is its successor.\nnpm warn deprecated karma-phantomjs-launcher@1.0.4: PhantomJS development have stopped, use puppeteer or similar\nnpm warn deprecated phantomjs-prebuilt@2.1.16: this package is now deprecated\nnpm warn deprecated argv@0.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.\nnpm warn deprecated streamroller@0.7.0: 0.x is no longer supported. Please upgrade to 3.x or higher.\nnpm warn deprecated uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).\nnpm warn deprecated request@2.88.2: request has been deprecated, see https://github.com/request/request/issues/3142\nnpm warn deprecated log4js@3.0.6: 3.x is no longer supported. Please upgrade to 6.x or higher.\nnpm warn deprecated istanbul@0.4.5: This module is no longer maintained, try this instead:\nnpm warn deprecated   npm i nyc\nnpm warn deprecated Visit https://istanbul.js.org/integrations for other alternatives.\nnpm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).\nnpm warn deprecated eslint@3.18.0: This version is no longer supported. Please see https://eslint.org/version-support for other options.\nnpm warn deprecated core-js@2.6.12: core-js@<3.23.3 is no longer maintained and not recommended for usage due to the number of issues. Because of the V8 engine whims, feature detection in old core-js versions could cause a slowdown up to 100x even if nothing is polyfilled. Some versions have web compatibility issues. Please, upgrade your dependencies to the actual version of core-js.\n\nadded 893 packages in 3m\n",
+          "durationMs": 252089
+        }
+      },
+      "runtime": "node:22"
+    },
+    "baseline": {
+      "score": 30,
+      "steps": {
+        "test": {
+          "status": "skipped",
+          "logTail": "Skipped: install failed.",
+          "durationMs": 0,
+          "skipReason": "blocked"
+        },
+        "build": {
+          "status": "skipped",
+          "logTail": "",
+          "durationMs": 0,
+          "skipReason": "not-applicable"
+        },
+        "install": {
+          "status": "failed",
+          "command": "rm -rf node_modules && npm install --no-package-lock --no-audit --no-fund --no-update-notifier",
+          "logTail": "npm error code ERESOLVE\nnpm error ERESOLVE unable to resolve dependency tree\nnpm error\nnpm error While resolving: request@2.88.1\nnpm error Found: karma@3.1.4\nnpm error node_modules/karma\nnpm error   dev karma@\"^3.0.0\" from the root project\nnpm error\nnpm error Could not resolve dependency:\nnpm error peer karma@\"1.x.x || 2.x.x\" from karma-tap@3.2.1\nnpm error node_modules/karma-tap\nnpm error   dev karma-tap@\"^3.0.1\" from the root project\nnpm error\nnpm error Fix the upstream dependency conflict, or retry\nnpm error this command with --force or --legacy-peer-deps\nnpm error to accept an incorrect (and potentially broken) dependency resolution.\nnpm error\nnpm error\nnpm error For a full report see:\nnpm error /cache/npm/_logs/2026-12-01T14_23_31_246Z-eresolve-report.txt\nnpm error A complete log of this run can be found in: /cache/npm/_logs/2026-12-01T14_23_31_246Z-debug-0.log\n",
+          "durationMs": 9035
+        }
+      },
+      "runtime": "node:22"
+    }
+  },
+  "modifiedFiles": [
+    {
+      "path": ".npmrc",
+      "status": "added",
+      "additions": 1,
+      "deletions": 0
+    }
+  ],
+  "recommendations": [
+    "Align the conflicting packages to versions whose peer ranges overlap, then remove legacy-peer-deps.",
+    "Review the failing tests: they may reveal real regressions from dependency drift."
+  ],
+  "remainingIssues": [
+    {
+      "kind": "test-failure",
+      "step": "test",
+      "title": "The test suite failed",
+      "advice": "Review the failing tests: they may reveal real regressions from dependency drift.",
+      "evidence": "\nNode.js v22.23.5\n\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [object Object] \n\twanted: [object Object]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [ 'err certificate has expired' ] \n\twanted: [ 'https proxy to http', 'http response', '200 http ok' ]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [ 'err certificate has expired' ] \n\twanted: [ 'https proxy to http', 'http response', '200 http ok' ]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\u001b[31mAssert: \"should be equivalent\", \n\t found: [object Object] \n\twanted: [object Object]\u001b[39m\n\tRequest._callback (/workspace/tests/test-tunnel.js:125:9)\n\n\u001b[32mok test-unix.js ..................... 6/6\u001b[39m\n\u001b[31mtotal ......................... 1444/1471\n\nnot ok\u001b[39m\n"
+    }
+  ],
+  "dependencyChanges": [],
+  "extraVerification": [
+    {
+      "checks": [
+        {
+          "id": "lint",
+          "final": "passed",
+          "label": "Lint (lint script)",
+          "command": "npm run lint",
+          "logTail": "\n> request@2.88.1 lint\n> standard\n\n(node:18) Warning: Accessing non-existent property 'cat' of module exports inside circular dependency\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:18) Warning: Accessing non-existent property 'cd' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'chmod' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'cp' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'dirs' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'pushd' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'popd' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'echo' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'tempdir' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'pwd' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'exec' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'ls' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'find' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'grep' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'head' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'ln' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'mkdir' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'rm' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'mv' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'sed' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'set' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'sort' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'tail' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'test' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'to' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'toEnd' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'touch' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'uniq' of module exports inside circular dependency\n(node:18) Warning: Accessing non-existent property 'which' of module exports inside circular dependency\n",
+          "baseline": "blocked",
+          "improved": true,
+          "regression": false
+        }
+      ],
+      "project": "",
+      "runtimeProbe": null
+    }
+  ]
+}

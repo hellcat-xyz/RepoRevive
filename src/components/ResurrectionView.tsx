@@ -130,9 +130,27 @@ export function ResurrectionView({ id }: { id: string }) {
               </motion.p>
             )}
           </AnimatePresence>
-          {failed && snap?.errorMessage && (
-            <p className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200">
-              <span className="font-mono text-xs">{snap.errorCode}</span> · {snap.errorMessage}
+          {failed && (snap?.errorMessage || r.status === 'CANCELLED') && (
+            <p
+              role="status"
+              data-testid="job-error"
+              className={`mt-4 rounded-lg border p-3 text-sm ${
+                r.status === 'CANCELLED'
+                  ? 'border-white/10 bg-white/[0.03] text-zinc-300'
+                  : 'border-rose-400/20 bg-rose-400/5 text-rose-200'
+              }`}
+            >
+              <span className="font-mono text-xs uppercase tracking-wider">
+                {r.status === 'CANCELLED'
+                  ? 'Cancelled'
+                  : snap?.errorCode === 'JOB_TIMEOUT'
+                    ? 'Timed out'
+                    : `Failed · ${snap?.errorCode ?? 'ERROR'}`}
+              </span>{' '}
+              ·{' '}
+              {snap?.errorMessage ??
+                'The resurrection was cancelled. Its containers were stopped; nothing was published.'}
+              {snap?.report && ' The partial report below shows what ran before it stopped.'}
             </p>
           )}
         </motion.div>

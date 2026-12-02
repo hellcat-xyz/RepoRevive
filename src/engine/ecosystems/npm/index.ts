@@ -45,6 +45,7 @@ export const npmEcosystem: Ecosystem = {
   language: 'Node.js',
   family: 'node',
   supportsCiModernize: true,
+  manifestFiles: ['package.json'],
 
   sandboxEnv: () => ({ ...NODE_SANDBOX_ENV, ...PM_ENV }),
 

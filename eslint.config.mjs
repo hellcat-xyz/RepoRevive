@@ -4,7 +4,21 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['.next/**', 'node_modules/**', '.data/**', 'next-env.d.ts', 'coverage/**', 'design/**'] },
+  {
+    // demo/ holds fixture repositories (untrusted-style project content, CommonJS on purpose).
+    ignores: [
+      '.next/**',
+      '.next-e2e/**',
+      'node_modules/**',
+      '.data/**',
+      'next-env.d.ts',
+      'coverage/**',
+      'design/**',
+      'demo/**',
+      'playwright-report/**',
+      'test-results/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

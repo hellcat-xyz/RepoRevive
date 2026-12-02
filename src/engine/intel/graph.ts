@@ -56,9 +56,10 @@ function dirOf(p: string): string {
 }
 
 function join(dir: string, rel: string): string | null {
-  const n = posix.normalize(dir ? `${dir}/${rel}` : rel);
-  if (n.startsWith('..') || n.startsWith('/')) return null;
-  return n === '.' ? '' : n.replace(/\/$/, '');
+  const n = posix.normalize(dir ? `${dir}/${rel}` : rel).replace(/\/$/, '');
+  if (n === '..' || n.startsWith('../') || n.startsWith('/')) return null;
+  // `tests/../` normalises to `./`: that is the repository root, not a folder named ".".
+  return n === '.' || n === '' ? '' : n;
 }
 
 function parseJsonc(text: string): unknown {
@@ -300,12 +301,27 @@ export function buildGraph(input: GraphInput): GraphResult {
       goDirs.set(d, [...(goDirs.get(d) ?? []), f.path]);
     }
 
-  const resolveJsPath = (base: string): string | null => {
-    if (all.has(base)) return base;
-    const stripped = base.replace(/\.(?:m?js|cjs|jsx)$/, '');
-    for (const e of JS_EXTS) if (all.has(stripped + e)) return stripped + e;
-    for (const e of JS_EXTS) if (all.has(base + e)) return base + e;
-    for (const i of JS_INDEX) if (all.has(`${base}/${i}`)) return `${base}/${i}`;
+  const under = (d: string, f: string) => (d ? `${d}/${f}` : f);
+  /** Node-style resolution: file, file + extension, then directory (package.json `main`, then index). */
+  const resolveJsPath = (base: string, depth = 0): string | null => {
+    if (base) {
+      if (all.has(base)) return base;
+      const stripped = base.replace(/\.(?:m?js|cjs|jsx)$/, '');
+      for (const e of JS_EXTS) if (all.has(stripped + e)) return stripped + e;
+      for (const e of JS_EXTS) if (all.has(base + e)) return base + e;
+    }
+    const manifest = contents.get(under(base, 'package.json'));
+    if (manifest && depth === 0) {
+      try {
+        const main = (JSON.parse(manifest) as { main?: unknown }).main;
+        const target = typeof main === 'string' ? join(base, main) : null;
+        const hit = target !== null && target !== base ? resolveJsPath(target, 1) : null;
+        if (hit) return hit;
+      } catch {
+        /* invalid package.json is reported elsewhere */
+      }
+    }
+    for (const i of JS_INDEX) if (all.has(under(base, i))) return under(base, i);
     return null;
   };
   /** True when the path or any of its parent directories is gitignored (generated at build time). */

@@ -321,6 +321,7 @@ export const mavenEcosystem: Ecosystem = {
   language: 'Java',
   family: 'java',
   supportsCiModernize: false,
+  manifestFiles: ['pom.xml'],
   async detect(ws) {
     return (await detectMaven(ws)) !== null;
   },

@@ -90,7 +90,8 @@ export async function completeLogin(
     update: { login: gh.login, avatarUrl: gh.avatar_url ?? null },
   });
   await storeTokens(db, cfg, user.id, tokens);
-  await syncInstallations(db, cfg, user.id, tokens.accessToken, f).catch(() => 0);
+  // OAuth App tokens have no installations; the endpoint only works for GitHub App user tokens.
+  if (!cfg.scope) await syncInstallations(db, cfg, user.id, tokens.accessToken, f).catch(() => 0);
   return user;
 }
 

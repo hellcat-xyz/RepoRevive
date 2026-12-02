@@ -12,6 +12,6 @@
 - [x] 10. Pipeline tests on `FakeSandbox`: MERN fixture, one repaired and one failing, patch applies, rollback leaves no trace; existing tests unchanged _R7_
 - [x] 11. README: describe multi-project support and limits
 
-Status: implemented and covered by unit, property and FakeSandbox pipeline tests (	ests/unit/projects.test.ts, 	ests/unit/discovery.test.ts, 	ests/pipeline/monorepo.test.ts). Not run: the real Docker path and the database migration; run 
-px prisma generate (stop the dev server and worker first) and 
-pm run db:migrate.
+Status: implemented and covered by unit, property and FakeSandbox pipeline tests (`tests/unit/projects.test.ts`,
+`tests/unit/discovery.test.ts`, `tests/pipeline/monorepo.test.ts`). Not run: the real Docker path and the database
+migration; run `npx prisma generate` (stop the dev server and worker first) and `npm run db:migrate`.

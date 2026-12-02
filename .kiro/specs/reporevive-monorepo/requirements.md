@@ -28,7 +28,7 @@ currently only warns "Only the root package is verified in the MVP" for npm work
 2. WHEN the root is an npm project that looks like an orchestrator THEN the system SHALL also search
    sub-folders. Orchestrator means: no `workspaces`, no lockfile, no `build` script, no real `test`
    script, and at least one sub-project found.
-3. WHEN the root is any other supported project THEN the system SHALL verify it and also the conventional companion folders directly under the root (client, rontend, server, ackend, pi, web, ui, pp, website, dmin) that contain a supported project. Other sub-folders (docs/, examples/) are not run. Package-manager workspaces stay one project.
+3. WHEN the root is any other supported project THEN the system SHALL verify it and also the conventional companion folders directly under the root (`client`, `frontend`, `server`, `backend`, `api`, `web`, `ui`, `app`, `website`, `admin`) that contain a supported project. Other sub-folders (docs/, examples/) are not run. Package-manager workspaces stay one project.
 4. The search SHALL skip `node_modules`, `.git`, `vendor`, `dist`, `build`, `target`, `venv`, `.venv`,
    `__pycache__`, `coverage`, hidden folders, symlinks, and folders that are inside an already
    detected sub-project.

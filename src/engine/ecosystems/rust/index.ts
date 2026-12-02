@@ -44,6 +44,7 @@ export const rustEcosystem: Ecosystem = {
   language: 'Rust',
   family: 'rust',
   supportsCiModernize: false,
+  manifestFiles: ['Cargo.toml'],
 
   async detect(ws) {
     return ((await detectRust(ws))?.confidence ?? 0) >= 0.5;

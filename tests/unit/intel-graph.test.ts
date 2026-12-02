@@ -112,6 +112,24 @@ describe('architecture graph', () => {
     expect(broken[0]).toMatchObject({ severity: 'high', confidence: 'high', line: 1, autoRepairSafe: false });
   });
 
+  it('resolves directory imports through package.json "main" and the repository root (no false positives)', async () => {
+    // Shapes seen in request/request (`require('../')` from tests/) and bower (`require('..')`).
+    const r = await analyze({
+      'package.json': '{"name":"request","main":"index.js"}',
+      'index.js': 'module.exports = 1;',
+      'tests/test-stream.js': "const request = require('../');",
+      'packages/logger/package.json': '{"name":"logger","main":"lib/Logger.js"}',
+      'packages/logger/lib/Logger.js': 'module.exports = 2;',
+      'packages/logger/test/test.js': "const logger = require('..');\nconst again = require('../');",
+      'packages/empty/test/t.js': "const nothing = require('..');",
+      'packages/empty/package.json': '{"name":"empty","main":"missing.js"}',
+    });
+    const broken = r.intel.findings.filter((f) => f.rule === 'bug/broken-import');
+    expect(broken.map((b) => b.title)).toEqual([
+      'Import ".." in packages/empty/test/t.js does not resolve to a file',
+    ]);
+  });
+
   it('finds HTTP routes and data models across frameworks', async () => {
     const r = await analyze({
       'app/api/users/[id]/route.ts': 'export async function GET() {}\nexport async function DELETE() {}',

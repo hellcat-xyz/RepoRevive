@@ -109,14 +109,17 @@ export interface ResurrectionReport {
   intel?: ReportIntel;
   /** Additional checks and the runtime probe (RepoRevive 2.1). Absent when none ran. */
   extraVerification?: ProjectExtraVerification[];
+  /** How the primary project's ecosystem was chosen. Absent in reports created before 2.2. */
+  detection?: ReportDetection;
 }
 
-export interface ReportIntel extends RepositoryIntel {
-  agents: AgentRunRecord[];
-  llmUsage: LlmUsage | null;
-  options: { deepAnalysis: boolean; autoRepair: boolean };
-  /** Budgets that stopped work early, in plain words. */
-  limitsReached: string[];
+/** Ecosystem detection evidence for the primary project: every candidate with its confidence (0..1). */
+export interface ReportDetection {
+  ecosystem: string;
+  confidence: number;
+  evidence: string[];
+  ambiguous: boolean;
+  candidates: { ecosystem: string; confidence: number; evidence: string[] }[];
 }
 
 const LOG_TAIL_LINES = 60;
@@ -185,14 +188,6 @@ export interface ReportProjectInput {
   intel?: ReportIntel;
 }
 
-export interface ReportIntel extends RepositoryIntel {
-  agents: AgentRunRecord[];
-  llmUsage: LlmUsage | null;
-  options: { deepAnalysis: boolean; autoRepair: boolean };
-  /** Budgets that stopped work early, in plain words. */
-  limitsReached: string[];
-}
-
 export interface BuildReportInput {
   repo: ResurrectionReport['repo'];
   health: Health;
@@ -214,14 +209,7 @@ export interface BuildReportInput {
   error?: { code: string; message: string };
   /** Repository intelligence (RepoRevive 2.0). Absent for historic reports. */
   intel?: ReportIntel;
-}
-
-export interface ReportIntel extends RepositoryIntel {
-  agents: AgentRunRecord[];
-  llmUsage: LlmUsage | null;
-  options: { deepAnalysis: boolean; autoRepair: boolean };
-  /** Budgets that stopped work early, in plain words. */
-  limitsReached: string[];
+  detection?: ReportDetection;
 }
 
 function headlineFor(
@@ -388,6 +376,30 @@ export function buildReport(input: BuildReportInput): ResurrectionReport {
     patch: patchStats(input.patch),
     durationMs: input.durationMs,
     error: input.error,
+    ...(input.detection ? { detection: input.detection } : {}),
+  };
+}
+
+/** Report form of a detection result; the selected ecosystem is the first candidate. */
+export function detectionSummary(
+  selected: string,
+  d: {
+    ambiguous: boolean;
+    candidates: { ecosystem: { id: string }; detection: { confidence: number; evidence: string[] } }[];
+  },
+): ReportDetection {
+  const candidates = d.candidates.map((c) => ({
+    ecosystem: c.ecosystem.id,
+    confidence: Math.round(c.detection.confidence * 100) / 100,
+    evidence: c.detection.evidence,
+  }));
+  const chosen = candidates.find((c) => c.ecosystem === selected);
+  return {
+    ecosystem: selected,
+    confidence: chosen?.confidence ?? 0,
+    evidence: chosen?.evidence ?? [],
+    ambiguous: d.ambiguous,
+    candidates,
   };
 }
 
@@ -407,6 +419,17 @@ export function reportToMarkdown(r: ResurrectionReport): string {
     `**Commit:** ${r.repo.commitSha ?? 'unknown'}${r.repo.commitDate ? ` (${r.repo.commitDate.slice(0, 10)})` : ''}  `,
   );
   L.push(`**Runtime:** ${r.runtime.baseline ?? '-'} → ${r.runtime.final ?? '-'}  `);
+  if (r.detection) {
+    const others = r.detection.candidates.filter((c) => c.ecosystem !== r.detection!.ecosystem);
+    L.push(
+      `**Detected:** ${r.detection.ecosystem} (confidence ${r.detection.confidence.toFixed(2)}; ${r.detection.evidence.join(', ') || 'no evidence recorded'})` +
+        (others.length
+          ? `; other candidates: ${others.map((c) => `${c.ecosystem} ${c.confidence.toFixed(2)}`).join(', ')}`
+          : '') +
+        (r.detection.ambiguous ? ' **(ambiguous)**' : '') +
+        '  ',
+    );
+  }
   L.push(`**Generated:** ${r.generatedAt}`, '', `> ${r.headline}`, '');
 
   if (r.projects && r.projects.length > 0) {

@@ -47,7 +47,9 @@ not executed (opt-in tests exist). `[ ]` not done.
 ## Phase 7: UI
 
 - [x] 7.1 ecosystem chips, publishing modes, GitHub connect; 7.2 `EcosystemPanel`; 7.3 `PublicationPanel`
-- [~] 7.4 Visual/browser verification (build compiles; no browser run was possible)
+- [x] 7.4 Browser verification: Playwright (`e2e/`, desktop and mobile) replays a recorded real run through mocked
+      API routes; one test hits the real server's URL validation. Result page shows detection confidence, coverage,
+      files in the patch and log evidence for root causes.
 
 ## Phase 8: Additional ecosystems
 
@@ -60,7 +62,13 @@ not executed (opt-in tests exist). `[ ]` not done.
 ## Phase 9: Hardening
 
 - [x] 9.1 CI workflow; 9.2 README, `.env.example`; 9.3 tests, typecheck, lint, prettier, `next build`
-- [ ] 9.4 Run the opt-in Docker and live GitHub tests (needs Docker and a test repository)
+- [x] 9.4 Opt-in Docker tests run on a machine with Docker (`npm run test:docker`); live GitHub test still opt-in
+- [x] 9.5 Manifest protection (R2.5), immediate cancel with container kill (R2.6), wider env deny-list (R2.7):
+      `tests/unit/sandbox-args.test.ts`, `tests/pipeline/sandbox-boundary.test.ts`, `tests/integration/sandbox-security.test.ts`
+- [x] 9.6 Downloadable artifacts: served bytes applied with real `git apply` (`tests/integration/artifacts.test.ts`);
+      binary content refused before a candidate is applied
+- [x] 9.7 Controlled demo fixture `demo/peer-conflict-app` verified end to end in real Docker
+      (`tests/integration/demo-fixture.test.ts`)
 
 ## Phase 10: Static sites and multi-project repositories
 

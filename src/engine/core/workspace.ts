@@ -207,6 +207,19 @@ export class Workspace {
     }
   }
 
+  /**
+   * Track an existing file at its current content without changing it, so `restoreTracked()` undoes what
+   * repository scripts do to it (e.g. a postinstall hook rewriting the manifest's test script). Does not
+   * appear in `changes()` unless the engine later edits it. Missing files are ignored.
+   */
+  async protect(rel: string): Promise<void> {
+    if (this.expected.has(rel)) return;
+    const content = await this.read(rel);
+    if (content === null) return;
+    this.originals.set(rel, content);
+    this.expected.set(rel, content);
+  }
+
   /** The content the engine expects for a path (tracked edits first, then disk). */
   async current(rel: string): Promise<string | null> {
     return this.expected.has(rel) ? this.expected.get(rel)! : this.read(rel);

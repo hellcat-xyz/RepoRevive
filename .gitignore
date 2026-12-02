@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-e2e/
 out/
 coverage/
 .data/
@@ -8,3 +9,6 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 npm-debug.log*
+playwright-report/
+test-results/
+blob-report/

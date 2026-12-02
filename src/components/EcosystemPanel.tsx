@@ -50,6 +50,18 @@ export function EcosystemPanel({ snap }: { snap: JobSnapshot }) {
               {snap.report?.runtime.final ?? snap.runtime ?? 'selecting…'}
             </dd>
           </div>
+          {snap.report?.detection && (
+            <div className="flex gap-2" data-testid="detection-confidence">
+              <dt className="text-zinc-500">Detection confidence</dt>
+              <dd
+                className="font-mono text-zinc-200"
+                title={`Evidence: ${snap.report.detection.evidence.join(', ') || 'none recorded'}`}
+              >
+                {snap.report.detection.confidence.toFixed(2)}
+                <span className="text-zinc-500"> · {snap.report.detection.evidence.join(', ')}</span>
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
       {a?.details && Object.keys(a.details).length > 0 && (

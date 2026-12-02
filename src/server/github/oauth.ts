@@ -60,6 +60,7 @@ export function authorizeUrl(cfg: GithubAppConfig, state: string): string {
   u.searchParams.set('client_id', cfg.clientId);
   u.searchParams.set('redirect_uri', `${cfg.baseUrl}/api/github/callback`);
   u.searchParams.set('state', state);
+  if (cfg.scope) u.searchParams.set('scope', cfg.scope);
   return u.toString();
 }
 

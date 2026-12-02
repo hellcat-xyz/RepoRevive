@@ -64,6 +64,29 @@ jobs:
       - name: Database integration tests
         run: npx vitest run tests/integration/db.test.ts
 
+  browser:
+    # Playwright against the production build. API calls are replayed from a recorded real run (no DB, no Docker).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://e2e:e2e@127.0.0.1:1/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests (builds into .next-e2e, then starts it)
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
   docker:
     # Real containers (ecosystem images are pulled). Opt-in via the path filter below to keep PR feedback fast.
     if: github.event_name == 'push'

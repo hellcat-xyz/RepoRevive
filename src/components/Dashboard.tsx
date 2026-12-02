@@ -1,8 +1,9 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { AttemptRecord, StepName } from '@/engine/core/types';
+import type { CoverageLevel, VerificationCoverage } from '@/engine/core/coverage';
 import type { ResurrectionReport } from '@/engine/report';
 import { HEALTH_META } from '@/lib/health';
 import { DiffViewer } from './DiffViewer';
@@ -46,15 +47,19 @@ function Section({
   children: React.ReactNode;
   delay?: number;
 }) {
+  const headingId = useId();
   return (
     <motion.section
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay }}
       className="panel p-5 sm:p-6"
+      aria-labelledby={headingId}
     >
       {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-      <h2 className="mb-4 font-display text-lg font-semibold tracking-tight text-zinc-100">{title}</h2>
+      <h2 id={headingId} className="mb-4 font-display text-lg font-semibold tracking-tight text-zinc-100">
+        {title}
+      </h2>
       {children}
     </motion.section>
   );
@@ -63,8 +68,54 @@ function Section({
 function Stat({ label, value, tone }: { label: string; value: string | number; tone: string }) {
   return (
     <div className="rounded-xl border border-white/[0.06] bg-crypt-950/50 p-4">
-      <p className={`font-display text-3xl font-semibold tabular-nums ${tone}`}>{value}</p>
+      <p className={`font-mono text-3xl font-semibold tabular-nums ${tone}`}>{value}</p>
       <p className="mt-1 text-xs text-zinc-500">{label}</p>
+    </div>
+  );
+}
+
+const FILE_STATUS: Record<string, string> = {
+  added: 'bg-ecto-400/10 text-ecto-300',
+  modified: 'bg-spirit-400/10 text-spirit-300',
+  deleted: 'bg-rose-400/10 text-rose-300',
+};
+
+const COVERAGE_TEXT: Record<CoverageLevel, string> = {
+  full: 'Install, build and the test suite passed in the sandbox.',
+  'build-only': 'Install and build passed. There is no test suite, so behaviour was not tested.',
+  'install-only': 'Only dependency installation was verified.',
+  failing: 'At least one step still fails.',
+  blocked: 'An earlier failure blocked later steps, so they did not run.',
+  none: 'Nothing could be verified by running the project.',
+};
+
+/** What the final verification actually exercised, so a REVIVED badge is never read as "fully tested". */
+function CoverageNote({ coverage }: { coverage: VerificationCoverage }) {
+  return (
+    <div
+      className="mt-5 rounded-xl border border-white/[0.06] bg-crypt-950/50 p-4"
+      data-testid="final-coverage"
+    >
+      <p className="text-sm">
+        <span className="text-zinc-500">Verification coverage: </span>
+        <span
+          className={`font-mono font-semibold ${coverage.testedFunctionally ? 'text-ecto-300' : 'text-amber-300'}`}
+        >
+          {coverage.level}
+        </span>
+        <span className="text-zinc-300"> · {COVERAGE_TEXT[coverage.level]}</span>
+      </p>
+      {coverage.limitations.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-zinc-400 marker:text-amber-400/70">
+          {coverage.limitations.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs text-zinc-500">
+        Verification ran in RepoRevive&apos;s Docker sandbox with build and test offline. It is not a GitHub
+        Actions run.
+      </p>
     </div>
   );
 }
@@ -89,6 +140,7 @@ export function Dashboard({
   const reverted = attempts.filter((a) => a.status === 'REVERTED');
   const suggested = attempts.filter((a) => a.status === 'SUGGESTED');
   const patchName = `${report.repo.owner}-${report.repo.name}-revived.patch`;
+  const reportBase = `${report.repo.owner}-${report.repo.name}-resurrection-report`;
 
   async function showPatch() {
     setLoadingPatch(true);
@@ -127,12 +179,13 @@ export function Dashboard({
             tone="text-spirit-300"
           />
         </div>
-        <div className="mt-6 flex flex-wrap gap-3">
+        {report.coverage && <CoverageNote coverage={report.coverage} />}
+        <div className="mt-6 flex flex-wrap gap-3" aria-label="Downloads">
           {hasPatch ? (
             <a
               href={`/api/resurrections/${id}/patch`}
               download={patchName}
-              className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display text-sm font-semibold text-crypt-950 shadow-[0_0_24px_-6px_rgba(109,255,168,0.8)] transition-colors hover:bg-ecto-300"
+              className="inline-flex items-center gap-2 rounded-xl bg-ecto-400 px-5 py-2.5 font-display text-sm font-semibold text-crypt-950 shadow-[0_0_24px_-6px_rgba(109,255,168,0.8)] transition-colors hover:bg-ecto-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spirit-400"
             >
               ⬇ Download verified .patch
             </a>
@@ -143,26 +196,55 @@ export function Dashboard({
           )}
           <a
             href={`/api/resurrections/${id}/report?format=md`}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-spirit-400/40 hover:text-spirit-200"
+            download={`${reportBase}.md`}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-spirit-400/40 hover:text-spirit-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spirit-400"
           >
             Report (.md)
           </a>
           <a
             href={`/api/resurrections/${id}/report?format=json`}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-spirit-400/40 hover:text-spirit-200"
+            download={`${reportBase}.json`}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition-colors hover:border-spirit-400/40 hover:text-spirit-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spirit-400"
           >
             Report (.json)
           </a>
         </div>
-        {hasPatch && (
-          <p className="mt-3 font-mono text-xs text-zinc-500">
-            Apply locally: <span className="text-zinc-300">git apply {patchName}</span> ·{' '}
-            {publishMode === 'PATCH_ONLY'
-              ? 'Patch only: nothing was pushed to GitHub.'
-              : 'Pull request status is shown in the publishing panel.'}
-          </p>
-        )}
+        <p className="mt-3 font-mono text-xs text-zinc-500">
+          {hasPatch && (
+            <>
+              Apply locally: <span className="text-zinc-300">git apply {patchName}</span> ·{' '}
+            </>
+          )}
+          {publishMode === 'PATCH_ONLY'
+            ? 'Patch only: nothing was pushed to GitHub.'
+            : 'Pull request status is shown in the publishing panel.'}
+        </p>
       </motion.section>
+
+      {report.modifiedFiles.length > 0 && (
+        <Section title="Files in the patch" eyebrow="Accepted changes only" delay={0.02}>
+          <ul className="divide-y divide-white/[0.05] font-mono text-[13px]">
+            {report.modifiedFiles.map((f) => (
+              <li key={f.path} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${FILE_STATUS[f.status]}`}
+                >
+                  {f.status}
+                </span>
+                <span className="min-w-0 break-all text-zinc-200">{f.path}</span>
+                <span className="ml-auto text-xs">
+                  <span className="text-ecto-300">+{f.additions}</span>{' '}
+                  <span className="text-rose-300">−{f.deletions}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-zinc-500">
+            Reverted fixes and suggestions are never in the patch. Each file here belongs to a fix labelled
+            verified.
+          </p>
+        </Section>
+      )}
 
       {report.extraVerification && report.extraVerification.length > 0 && (
         <Section title="Additional checks" eyebrow="Verification" delay={0.03}>
@@ -230,6 +312,16 @@ export function Dashboard({
                       {c.title} <span className="font-mono text-[11px] text-zinc-500">· {c.step}</span>
                     </p>
                     <p className="mt-0.5 text-sm text-zinc-400">{c.cause}</p>
+                    {c.evidence && (
+                      <details className="mt-1.5">
+                        <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">
+                          Evidence from the log
+                        </summary>
+                        <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-crypt-950/70 p-2 font-mono text-[11px] leading-relaxed text-zinc-400">
+                          {c.evidence}
+                        </pre>
+                      </details>
+                    )}
                   </div>
                 </li>
               ))}

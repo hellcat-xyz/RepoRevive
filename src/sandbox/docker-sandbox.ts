@@ -49,9 +49,27 @@ export class DockerSandbox implements Sandbox {
   private readonly docker: string;
   private readonly pulled = new Set<string>();
   private counter = 0;
+  /** Names of containers started by `run` that have not exited yet. */
+  private readonly active = new Set<string>();
+  private cancelled = false;
 
   constructor(private readonly opts: DockerSandboxOptions) {
     this.docker = opts.dockerBin ?? 'docker';
+  }
+
+  /**
+   * Stop this job's sandbox work now: kill every running container and make further `run` calls fail with
+   * CANCELLED. A command interrupted this way never produces a result, so the pipeline cannot mistake a
+   * cancelled verification for a failed one (and record a fix as reverted).
+   */
+  async cancel(): Promise<void> {
+    this.cancelled = true;
+    await Promise.all([...this.active].map((name) => this.exec(['kill', name]).catch(() => undefined)));
+    await this.reap().catch(() => undefined);
+  }
+
+  get isCancelled(): boolean {
+    return this.cancelled;
   }
 
   static async assertAvailable(dockerBin = 'docker'): Promise<void> {
@@ -179,12 +197,23 @@ export class DockerSandbox implements Sandbox {
   }
 
   async run(spec: RunSpec, onLine?: OutputListener): Promise<RunResult> {
+    if (this.cancelled) throw new ResurrectionError('CANCELLED', 'The resurrection was cancelled.');
     const name = `rr-${this.opts.jobId.slice(0, 24)}-${spec.label.replace(/[^a-z0-9-]/gi, '')}-${++this.counter}-${randomBytes(3).toString('hex')}`;
     const started = Date.now();
-    const res = await this.exec(this.buildRunArgs(spec, name), onLine, spec.timeoutMs, () => {
-      onLine?.(`⏱ ${spec.label} exceeded ${Math.round(spec.timeoutMs / 1000)}s; killing container`, 'stderr');
-      spawn(this.docker, ['kill', name], { stdio: 'ignore' }).on('error', () => undefined);
-    });
+    this.active.add(name);
+    let res: Awaited<ReturnType<DockerSandbox['exec']>>;
+    try {
+      res = await this.exec(this.buildRunArgs(spec, name), onLine, spec.timeoutMs, () => {
+        onLine?.(
+          `⏱ ${spec.label} exceeded ${Math.round(spec.timeoutMs / 1000)}s; killing container`,
+          'stderr',
+        );
+        spawn(this.docker, ['kill', name], { stdio: 'ignore' }).on('error', () => undefined);
+      });
+    } finally {
+      this.active.delete(name);
+    }
+    if (this.cancelled) throw new ResurrectionError('CANCELLED', 'The resurrection was cancelled.');
     return {
       exitCode: res.timedOut ? 124 : res.code,
       timedOut: res.timedOut,
@@ -199,16 +228,28 @@ export class DockerSandbox implements Sandbox {
     } catch {
       return;
     }
-    // Files may belong to the sandbox uid; delete them from inside a container first.
+    // Files may belong to the sandbox uid; delete them from inside a container first. It mounts repository
+    // content, so it gets the same restrictions as every other sandbox container (security steering).
     await this.exec([
       'run',
       '--rm',
+      '--label',
+      `reporevive.job=${this.opts.jobId}`,
       '--network',
       'none',
       '--cap-drop',
       'ALL',
       '--security-opt',
       'no-new-privileges',
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,nosuid,size=64m',
+      '--memory',
+      '256m',
+      '--pids-limit',
+      '64',
+      '--ipc',
+      'none',
       '--user',
       hostUser(),
       '--entrypoint',

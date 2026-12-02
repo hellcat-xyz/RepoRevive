@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { RepoRef } from '@/lib/github';
 import { analyzeWorkflow, isValidYaml } from './ci/github-actions';
 import { ResurrectionError, toResurrectionError } from './core/errors';
-import { createGitPatch } from './core/patch';
+import { createGitPatch, patchRefusal } from './core/patch';
 import { aggregateHealth, prefixPath } from './core/projects';
 import type {
   Clock,
@@ -42,6 +42,8 @@ import { BudgetedLlm } from './llm/budget';
 import { llmSourceFix } from './llm/llm-strategy';
 import {
   buildReport,
+  detectionSummary,
+  type ReportDetection,
   type ReportProjectInput,
   type ResurrectionReport,
   summarizeVerification,
@@ -199,6 +201,8 @@ interface ProjectRun {
   folder: string;
   ws: Workspace;
   eco: Ecosystem;
+  /** Why this ecosystem was chosen (confidence and evidence of every candidate). */
+  detection?: ReportDetection;
   analysis: ProjectAnalysis | null;
   verifier: Verifier | null;
   baseline: VerificationResult | null;
@@ -538,6 +542,8 @@ export class ResurrectionPipeline {
           try {
             proposals = await strategy.propose(issue, ctx);
           } catch (err) {
+            // A cancel, job timeout or lost Docker daemon stops the job; it is not a strategy failure.
+            if (err instanceof ResurrectionError && JOB_FATAL_CODES.has(err.code)) throw err;
             this.log(
               `Strategy ${strategy.id} failed: ${err instanceof Error ? err.message : String(err)}`,
               'warn',
@@ -640,6 +646,21 @@ export class ResurrectionPipeline {
     const beforeContents = await Promise.all(
       proposal.edits.map(async (e) => ({ path: e.path, before: await ws.current(e.path) })),
     );
+    // Refuse proposals the patch could not express (binary content, unquotable paths) before touching
+    // the workspace, so a kept fix can always be downloaded and applied with `git apply`.
+    const refusal = beforeContents
+      .map((b, i) =>
+        patchRefusal({
+          path: prefixPath(this.folder, b.path),
+          before: b.before,
+          after: proposal.edits[i]!.content,
+        }),
+      )
+      .find((r) => r !== null);
+    if (refusal) {
+      this.log(`Not trying "${proposal.title}": ${refusal}.`, 'warn', 'repair');
+      return prev;
+    }
     const snapshot = await ws.applyEdits(proposal.edits);
     const diff = createGitPatch(
       beforeContents.map((b, i) => ({
@@ -1099,6 +1120,7 @@ export class ResurrectionPipeline {
         folder: p.folder,
         ws: p.ws,
         eco: p.ecosystem,
+        detection: detectionSummary(p.ecosystem.id, p.detection),
         analysis: null,
         verifier: null,
         baseline: null,
@@ -1393,6 +1415,7 @@ export class ResurrectionPipeline {
       durationMs: this.clock.now() - this.startedAt,
       now: new Date(this.clock.now()),
       error: error ? { code: error.code, message: error.message } : undefined,
+      detection: primary?.detection,
     });
     const extra = runs
       .filter((r) => (r.baselineChecks?.length ?? 0) + (r.finalChecks?.length ?? 0) > 0 || r.probe)

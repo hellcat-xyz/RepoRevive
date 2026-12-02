@@ -138,12 +138,16 @@ export interface Ecosystem {
   /** Whether Node-specific GitHub Actions modernisation applies. */
   supportsCiModernize: boolean;
   /**
+   * Manifests that define dependencies and the install/build/test commands. The verifier restores them after
+   * every sandbox command, so repository scripts cannot change what later steps run (or what "passed" means).
+   */
+  manifestFiles?: readonly string[];
+  /**
    * Last-resort ecosystem: only considered at the repository root or in conventional folders
    * (client, web, ...), and always loses to an ecosystem with a manifest.
    */
   fallback?: boolean;
-  /** static when nothing is executed and fixes can only be verified statically. Default 
-untime. */
+  /** static when nothing is executed and fixes can only be verified statically. Default `runtime`. */
   verification?: 'runtime' | 'static';
   analyze(ws: Workspace): Promise<ProjectAnalysis>;
   selectRuntime(ws: Workspace): Promise<RuntimeSelection>;

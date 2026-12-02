@@ -24,6 +24,8 @@ server/publication.ts           Prisma persistence of publication rows and idemp
 `detection(ws)` returns confidence+evidence. `sandboxEnv(runtime)` returns allow-listed env.
 `RuntimeSelection` gains `family` and `version` (Node `major` keeps its meaning; Python's `major` is 3
 and `version` is `3.11`). `StepPlan.command` is validated by `assertSafeCommand`.
+`manifestFiles` lists the files the verifier protects (`Workspace.protect`): they are tracked at their current
+content before each verification, so `restoreTracked()` undoes script side effects without adding them to `changes()`.
 
 ## Python plan (package manager → commands, all inside `python:<ver>-slim`)
 
@@ -68,7 +70,8 @@ EMPTY_PATCH, UNSUPPORTED_CHANGE, POLICY). Retryable codes go to `FAILED(retryabl
 - **Workflow files are never published.** .github/workflows/** changes (CI modernisation) stay in the patch; publishing them needs the workflows permission and a human review. They are listed as excluded in the PR body and UI.
 - **Idempotency layers:** one Publication row per job (@unique resurrectionId, @unique idempotencyKey), compare-and-set status updates, a lock with expiry, deterministic branch name, adoption of our own branch by the RepoRevive-Publication: commit trailer, and PR lookup by head before creation.
 - **Concurrency:** two jobs for the same repository and base SHA cannot both publish (hasConflictingActive, application-level check; there is no partial unique index because Prisma cannot express one).
-- **Fork flow limits:** GitHub App user tokens only act where the app is installed; forking needs the app's repository-creation permission. If GitHub refuses, the publication is BLOCKED with the reason.
+- **Fork flow limits:** GitHub App user tokens only act where the app is installed, so they cannot fork or open PRs on third-party repositories. If GitHub refuses, the publication is BLOCKED with the reason.
+- **OAuth App mode (fully automatic cross-repo PRs):** setting `GITHUB_OAUTH_SCOPE` (e.g. `public_repo`) makes sign-in request that scope. `GITHUB_APP_CLIENT_ID`/`SECRET` then hold an OAuth App's credentials. The user token can fork and open draft PRs on any public repo, exactly as the user could in the GitHub UI. Installation sync is skipped (OAuth tokens do not expire and have no installations). The publish policy, token encryption and draft-only rules are unchanged. Without the variable the GitHub App behaviour is unchanged.
 - **Package managers for Node:** pnpm/Yarn are installed into /cache/pm during the networked install step and run from there. Build/test stay offline.
 - **Registries:** PyPI, crates.io, Go proxy and Maven Central search are read-only metadata GETs behind PackageRegistry.
 
