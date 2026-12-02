@@ -32,6 +32,52 @@ class OutputTail {
   }
 }
 
+/** Image for the workspace cleanup container; checked against the same allow-list as every other image. */
+const CLEANUP_IMAGE = 'node:22';
+const CLEANUP_TIMEOUT_MS = 5 * 60_000;
+/**
+ * Fixed script, no interpolation. Restores u+rwx on directories (the owner may always chmod its own files) so
+ * restrictive modes such as `chmod 500` or `000` cannot block deletion, then removes the content. `find` never
+ * follows symlinks by default and `-xdev` keeps it on the mount. The exit status is rm's, so failures surface.
+ */
+const CLEANUP_SCRIPT =
+  'chmod u+rwx /target 2>/dev/null; ' +
+  'find /target -xdev -mindepth 1 -type d ! -perm -u=rwx -exec chmod u+rwx {} \\; 2>/dev/null; ' +
+  'rm -rf -- /target/* /target/.[!.]* /target/..?*';
+
+/** True if the path exists (without following a final symlink). Errors other than ENOENT are rethrown. */
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fs.lstat(p);
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw err;
+  }
+}
+
+/**
+ * Give the owner rwx on every directory under `root` so `fs.rm` can delete their entries. Uses lstat and never
+ * follows symlinks, so a planted link cannot redirect a chmod outside the workspace. Per-entry failures are left
+ * for the final existence check to report.
+ */
+async function makeTreeWritable(root: string): Promise<void> {
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop()!;
+    let st;
+    try {
+      st = await fs.lstat(dir);
+    } catch {
+      continue;
+    }
+    if (!st.isDirectory()) continue;
+    if ((st.mode & 0o700) !== 0o700) await fs.chmod(dir, (st.mode & 0o7777) | 0o700).catch(() => undefined);
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const e of entries) if (e.isDirectory()) stack.push(path.join(dir, e.name));
+  }
+}
+
 function hostUser(): string {
   // On Linux, match the host uid so the worker can edit files the container created.
   if (process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0) {
@@ -223,45 +269,81 @@ export class DockerSandbox implements Sandbox {
   }
 
   async removeDir(hostDir: string): Promise<void> {
-    try {
-      await fs.access(hostDir);
-    } catch {
-      return;
-    }
+    if (!path.isAbsolute(hostDir))
+      throw new ResurrectionError('INTERNAL', 'removeDir needs an absolute path');
+    if (!(await pathExists(hostDir))) return;
+    if (!isAllowedImage(CLEANUP_IMAGE))
+      throw new ResurrectionError('INTERNAL', `Refusing unexpected image ${CLEANUP_IMAGE}`);
     // Files may belong to the sandbox uid; delete them from inside a container first. It mounts repository
     // content, so it gets the same restrictions as every other sandbox container (security steering).
-    await this.exec([
-      'run',
-      '--rm',
-      '--label',
-      `reporevive.job=${this.opts.jobId}`,
-      '--network',
-      'none',
-      '--cap-drop',
-      'ALL',
-      '--security-opt',
-      'no-new-privileges',
-      '--read-only',
-      '--tmpfs',
-      '/tmp:rw,nosuid,size=64m',
-      '--memory',
-      '256m',
-      '--pids-limit',
-      '64',
-      '--ipc',
-      'none',
-      '--user',
-      hostUser(),
-      '--entrypoint',
-      '',
-      '-v',
-      `${hostDir}:/target:rw`,
-      'node:22',
-      'sh',
-      '-c',
-      'rm -rf /target/* /target/.[!.]* /target/..?* 2>/dev/null; true',
-    ]).catch(() => undefined);
-    await fs.rm(hostDir, { recursive: true, force: true }).catch(() => undefined);
+    const name = `rr-${this.opts.jobId.slice(0, 24)}-cleanup-${randomBytes(3).toString('hex')}`;
+    const container = await this.exec(
+      [
+        'run',
+        '--rm',
+        '--name',
+        name,
+        '--label',
+        `reporevive.job=${this.opts.jobId}`,
+        '--network',
+        'none',
+        '--cap-drop',
+        'ALL',
+        '--security-opt',
+        'no-new-privileges',
+        '--read-only',
+        '--tmpfs',
+        '/tmp:rw,nosuid,size=64m',
+        '--memory',
+        '256m',
+        '--cpus',
+        '1',
+        '--pids-limit',
+        '64',
+        '--ipc',
+        'none',
+        '--user',
+        hostUser(),
+        '--entrypoint',
+        '',
+        '-v',
+        `${hostDir}:/target:rw`,
+        CLEANUP_IMAGE,
+        'sh',
+        '-c',
+        CLEANUP_SCRIPT,
+      ],
+      undefined,
+      CLEANUP_TIMEOUT_MS,
+      () => spawn(this.docker, ['kill', name], { stdio: 'ignore' }).on('error', () => undefined),
+    ).catch((err: unknown) => ({
+      code: -1,
+      output: err instanceof Error ? err.message : String(err),
+      timedOut: false,
+    }));
+    // Whatever the container managed, finish on the host: make directories writable (never following symlinks)
+    // and remove the tree. Files the host cannot touch are reported below instead of being ignored.
+    let hostError: unknown = null;
+    try {
+      await makeTreeWritable(hostDir);
+      await fs.rm(hostDir, { recursive: true, force: true, maxRetries: 3 });
+    } catch (err) {
+      hostError = err;
+    }
+    if (await pathExists(hostDir)) {
+      const reasons = [
+        container.code !== 0
+          ? `cleanup container ${container.timedOut ? 'timed out' : `exited ${container.code}`}: ${container.output.trim().slice(-300)}`
+          : null,
+        hostError
+          ? `host removal failed: ${hostError instanceof Error ? hostError.message : String(hostError)}`
+          : null,
+      ].filter(Boolean);
+      throw new ResurrectionError(
+        'INTERNAL',
+        `Could not remove workspace ${hostDir}${reasons.length ? ` (${reasons.join('; ')})` : ''}`,
+      );
+    }
   }
 
   /** Kill leftover containers for this job (e.g. after a crash). */

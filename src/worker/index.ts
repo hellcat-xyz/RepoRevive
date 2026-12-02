@@ -86,7 +86,9 @@ async function runJob(jobId: string): Promise<void> {
   const sandbox = new DockerSandbox({ jobId, ...cfg.sandbox });
   sandboxes.set(jobId, sandbox);
   // A restarted job must not see files left by an earlier, interrupted run.
-  await sandbox.removeDir(jobDir).catch(() => undefined);
+  await sandbox
+    .removeDir(jobDir)
+    .catch((err: unknown) => console.error(`[worker] ${jobId} could not clear the previous workspace`, err));
   const llm = jobLlm();
   const sink = new DbEventSink(prisma, jobId, await maxEventSeq(prisma, jobId));
   const lockTimer = setInterval(
@@ -149,7 +151,9 @@ async function runJob(jobId: string): Promise<void> {
     sandboxes.delete(jobId);
     await sink.flush();
     await sandbox.reap().catch(() => undefined);
-    await sandbox.removeDir(jobDir);
+    await sandbox
+      .removeDir(jobDir)
+      .catch((err: unknown) => console.error(`[worker] ${jobId} workspace cleanup failed`, err));
   }
 }
 

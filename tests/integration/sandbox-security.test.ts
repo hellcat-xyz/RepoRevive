@@ -136,10 +136,74 @@ describe.runIf(enabled)('sandbox security (real containers)', () => {
 
   it('removeDir deletes sandbox-owned files with a restricted, labelled container', async () => {
     const repo = await makeRepo({ 'a.txt': 'x' });
+    const outside = await makeRepo({ 'precious.txt': 'keep' });
+    dirs.push(outside.jobDir);
     const sb = box('itest-sec-rm');
-    await sb.run(spec(repo.repoDir, 'mkdir -p deep/er && echo y > deep/er/f && chmod 500 deep/er'));
+    // Restrictive modes a hostile script can leave behind: read-only (500) and no-access (000) directories,
+    // nested under read-only parents and in dot-directories, plus a symlink that points out of the workspace.
+    const r = await sb.run(
+      spec(
+        repo.repoDir,
+        [
+          'mkdir -p deep/er && echo y > deep/er/f && chmod 500 deep/er',
+          'mkdir -p locked/inner && echo z > locked/inner/g && chmod 000 locked/inner && chmod 500 locked',
+          'mkdir .hidden && echo h > .hidden/h && chmod 500 .hidden',
+          'ln -s /etc escape-etc',
+        ].join(' && '),
+      ),
+    );
+    expect(r.exitCode).toBe(0);
+    await fs.symlink(outside.repoDir, path.join(repo.repoDir, 'escape-host'), 'junction');
     await sb.removeDir(repo.jobDir);
     await expect(fs.access(path.join(repo.jobDir))).rejects.toThrow();
     expect(containersFor('itest-sec-rm')).toEqual([]);
+    // The symlinked host directory was neither followed nor emptied.
+    expect(await fs.readFile(path.join(outside.repoDir, 'precious.txt'), 'utf8')).toBe('keep');
   }, 120_000);
+
+  const foreignUidSupported =
+    process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0;
+  it.runIf(foreignUidSupported)(
+    'removeDir throws instead of reporting success when the workspace cannot be deleted',
+    async () => {
+      const repo = await makeRepo({ 'a.txt': 'x' });
+      dirs.push(repo.jobDir);
+      const sb = box('itest-sec-rm-fail');
+      // A directory owned by another uid: neither the sandbox user nor the host user may delete its content.
+      const asForeignUser = (script: string) =>
+        execFileSync('docker', [
+          'run',
+          '--rm',
+          '--label',
+          'reporevive.job=itest-sec-rm-fail',
+          '--network',
+          'none',
+          '--cap-drop',
+          'ALL',
+          '--security-opt',
+          'no-new-privileges',
+          '--user',
+          '4242:4242',
+          '-v',
+          `${repo.jobDir}:/t:rw`,
+          '--entrypoint',
+          '',
+          'node:22',
+          'sh',
+          '-c',
+          script,
+        ]);
+      await fs.chmod(repo.jobDir, 0o777);
+      asForeignUser('mkdir /t/foreign && echo f > /t/foreign/f && chmod 755 /t/foreign');
+
+      await expect(sb.removeDir(repo.jobDir)).rejects.toThrow(/Could not remove workspace/);
+      expect(await fs.readFile(path.join(repo.jobDir, 'foreign', 'f'), 'utf8')).toBe('f\n');
+      expect(containersFor('itest-sec-rm-fail')).toEqual([]);
+
+      asForeignUser('rm -rf /t/foreign');
+      await sb.removeDir(repo.jobDir);
+      await expect(fs.access(repo.jobDir)).rejects.toThrow();
+    },
+    120_000,
+  );
 });

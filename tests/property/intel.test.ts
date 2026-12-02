@@ -137,26 +137,64 @@ describe('properties: planner', () => {
             for (const d of i.dependsOn)
               expect(a.items.findIndex((x) => x.id === d)).toBeLessThan(a.items.indexOf(i));
           }
-          // Issue items follow the repair-loop order within each project.
+          // Issue items follow the repair-loop order within each project. Issues sharing a project and fingerprint
+          // collapse into one item that keeps the most urgent occurrence, so an item ranks as its best duplicate.
           for (const p of ['', 'web']) {
-            const ranks = issues
-              .filter((x) => x.project === p)
-              .map((x) => ({
-                x,
-                item: a.items.find(
-                  (i) =>
+            const ranks = a.items
+              .filter((i) =>
+                issues.some(
+                  (x) =>
+                    x.project === p &&
                     i.project === p &&
                     i.fingerprints[0] === x.issue.fingerprint &&
                     i.category === x.issue.kind,
                 ),
-              }))
-              .filter((r) => r.item)
-              .sort((r1, r2) => a.items.indexOf(r1.item!) - a.items.indexOf(r2.item!))
-              .map((r) => planRank(r.x.issue));
+              )
+              .map((i) =>
+                Math.min(
+                  ...issues
+                    .filter((x) => x.project === p && x.issue.fingerprint === i.fingerprints[0])
+                    .map((x) => planRank(x.issue)),
+                ),
+              );
             expect([...ranks].sort((m, n) => m - n)).toEqual(ranks);
           }
         },
       ),
+      {
+        // CI counterexample (seed 1191356955): one fingerprint seen twice, the later occurrence more urgent.
+        examples: [
+          [
+            [
+              {
+                project: '',
+                issue: {
+                  kind: 'peer-conflict',
+                  fingerprint: '7',
+                  step: 'install',
+                  severity: 'info',
+                  title: '',
+                  evidence: '',
+                },
+                automatable: false,
+              },
+              {
+                project: '',
+                issue: {
+                  kind: 'peer-conflict',
+                  fingerprint: '7',
+                  step: 'install',
+                  severity: 'critical',
+                  title: '',
+                  evidence: '',
+                },
+                automatable: false,
+              },
+            ],
+            [],
+          ],
+        ],
+      },
     );
   });
 });
