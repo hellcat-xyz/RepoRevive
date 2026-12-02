@@ -31,6 +31,8 @@ const EnvSchema = z.object({
   BUILD_TIMEOUT_SECONDS: z.coerce.number().int().min(30).max(3600).default(600),
   TEST_TIMEOUT_SECONDS: z.coerce.number().int().min(30).max(3600).default(600),
   SANDBOX_NETWORK_FOR_BUILD: bool,
+  /** Accept that networked sandbox steps can reach host services or cloud metadata (worker preflight). */
+  SANDBOX_ALLOW_EXPOSED_SERVICES: bool,
   MAX_REPO_SIZE_MB: z.coerce.number().int().min(1).max(5000).default(300),
   GITHUB_TOKEN: z.string().optional(),
   LLM_API_KEY: z.string().optional(),
@@ -151,6 +153,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       test: e.TEST_TIMEOUT_SECONDS * 1000,
     },
     networkForBuild: e.SANDBOX_NETWORK_FOR_BUILD,
+    allowExposedServices: e.SANDBOX_ALLOW_EXPOSED_SERVICES,
     maxRepoSizeMb: e.MAX_REPO_SIZE_MB,
     githubToken: e.GITHUB_TOKEN || null,
     llm: e.LLM_API_KEY ? { apiKey: e.LLM_API_KEY, baseUrl: e.LLM_BASE_URL, model: e.LLM_MODEL } : null,

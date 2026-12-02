@@ -7,6 +7,7 @@ import { currentUser, forbiddenOrigin, sameOrigin } from '@/server/auth';
 import { config } from '@/server/config';
 import { prisma } from '@/server/db';
 import { checkRepository } from '@/server/github-meta';
+import { JOB_CAPABILITY_MAX_AGE, jobCapabilityCookieName, newJobCapability } from '@/server/job-capability';
 import { createJob } from '@/server/jobs';
 import { clientIp, RateLimiter } from '@/server/rate-limit';
 
@@ -71,6 +72,8 @@ export async function POST(req: NextRequest) {
     throw err;
   }
 
+  // Anonymous jobs get a cancel capability bound to this browser; owned jobs are authorised by the session.
+  const capability = user ? null : newJobCapability();
   const job = await createJob(prisma, {
     repoUrl: parsed.repo.url,
     owner: parsed.repo.owner,
@@ -82,8 +85,18 @@ export async function POST(req: NextRequest) {
     allowForkPublish: parsedBody.data.allowFork,
     deepAnalysis: parsedBody.data.deepAnalysis,
     autoRepair: parsedBody.data.autoRepair,
+    cancelTokenHash: capability?.hash ?? null,
   });
-  return NextResponse.json({ id: job.id }, { status: 201 });
+  const res = NextResponse.json({ id: job.id }, { status: 201 });
+  if (capability)
+    res.cookies.set(jobCapabilityCookieName(job.id), capability.token, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: req.nextUrl.protocol === 'https:',
+      path: `/api/resurrections/${job.id}`,
+      maxAge: JOB_CAPABILITY_MAX_AGE,
+    });
+  return res;
 }
 
 export async function GET(req: NextRequest) {

@@ -29,7 +29,17 @@ export class RateLimiter {
   }
 }
 
+/**
+ * The client address used as the rate-limit key. `X-Forwarded-For` is a list each proxy appends to, so only the
+ * rightmost entry was written by infrastructure (the closest proxy, or Next.js itself, which sets the socket
+ * address when the header is absent). Every entry to its left is client-controlled; keying on the leftmost value
+ * let a client rotate a fake address per request and bypass the limit. Behind several proxies the rightmost entry
+ * is a proxy's address, which over-limits (shared bucket) rather than under-limits.
+ */
 export function clientIp(headers: Headers): string {
-  const fwd = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return (fwd || headers.get('x-real-ip') || 'local').slice(0, 64);
+  const hops = (headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return (hops[hops.length - 1] || headers.get('x-real-ip') || 'local').slice(0, 64);
 }

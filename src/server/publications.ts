@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { Health, StepName, StepResult } from '@/engine/core/types';
+import { STEP_NAMES } from '@/engine/core/types';
 import { buildPrBody, prTitle } from '@/engine/publish/body';
 import { partitionChanges, PublishError, type PublishChange } from '@/engine/publish/changes';
 import type { GitHubApi } from '@/engine/publish/github-port';
@@ -11,6 +12,7 @@ import {
   MAX_PUBLISH_ATTEMPTS,
   type PublicationStatus,
 } from '@/engine/publish/state';
+import { redactSecrets } from '@/engine/intel/secrets';
 import type { ResurrectionReport } from '@/engine/report';
 
 const LOCK_STALE_MS = 5 * 60_000;
@@ -94,7 +96,10 @@ export class PrismaPublicationStore implements PublicationStore {
   }
 }
 
-/** Append a `publication` event to the job's stream with a fresh monotonic seq (retries on races). */
+/**
+ * Append a `publication` event to the job's stream with a fresh monotonic seq (retries on races). Messages can
+ * carry GitHub API error text, so they are redacted like every pipeline event before they are stored.
+ */
 export async function appendJobEvent(
   db: PrismaClient,
   jobId: string,
@@ -104,7 +109,7 @@ export async function appendJobEvent(
     try {
       await db.$executeRaw`
         INSERT INTO "JobEvent" ("resurrectionId", "seq", "type", "level", "message", "data", "ts")
-        SELECT ${jobId}, COALESCE(MAX("seq"), 0) + 1, 'publication', ${e.level}, ${e.message.slice(0, 1000)}, ${JSON.stringify(e.data ?? {})}::jsonb, now()
+        SELECT ${jobId}, COALESCE(MAX("seq"), 0) + 1, 'publication', ${e.level}, ${redactSecrets(e.message).slice(0, 1000)}, ${JSON.stringify(e.data ?? {})}::jsonb, now()
         FROM "JobEvent" WHERE "resurrectionId" = ${jobId}`;
       return;
     } catch (err) {
@@ -219,6 +224,64 @@ export async function createPublication(
 
 export type PublicationAction = 'approve' | 'retry' | 'cancel';
 
+/** The persisted job evidence the publish policy is evaluated against. */
+export interface PublishEvidence {
+  ownerId: string | null;
+  publishMode: PublishModeName;
+  allowPartialPublish: boolean;
+  health: Health;
+  /** The stored `ResurrectionReport` JSON (untyped as it comes from the database). */
+  report: unknown;
+}
+
+type FinalSteps = Record<StepName, Pick<StepResult, 'status' | 'skipReason'>>;
+
+/** Final verification steps from a stored report, or null when they are missing or malformed (which denies). */
+export function finalStepsOf(report: unknown): FinalSteps | null {
+  const steps = (report as { verification?: { final?: { steps?: unknown } | null } } | null)?.verification
+    ?.final?.steps;
+  if (!steps || typeof steps !== 'object') return null;
+  const out = {} as FinalSteps;
+  for (const s of STEP_NAMES) {
+    const r = (steps as Record<string, unknown>)[s] as { status?: unknown; skipReason?: unknown } | undefined;
+    if (!r || typeof r.status !== 'string') return null;
+    out[s] = {
+      status: r.status as StepResult['status'],
+      skipReason: typeof r.skipReason === 'string' ? (r.skipReason as StepResult['skipReason']) : undefined,
+    };
+  }
+  return out;
+}
+
+/**
+ * The publish policy for an existing publication row, re-evaluated from persisted evidence. Called on every
+ * approve/retry and again by the worker right before anything is written to GitHub, so a row that was BLOCKED
+ * by policy can never be pushed by retrying it. A row only reaches the queue through the owner's approve/retry
+ * action (REVIEW_PR) or the AUTO_PR opt-in stored at submission, so approval is not re-asked here.
+ */
+export function publicationGate(job: PublishEvidence, pub: { changes: unknown; baseSha: string }) {
+  return evaluatePublishPolicy({
+    mode: job.publishMode,
+    actorUserId: job.ownerId,
+    jobOwnerId: job.ownerId,
+    approved: true,
+    autoEnabledAtSubmission: job.publishMode === 'AUTO_PR',
+    health: job.health,
+    allowPartial: job.allowPartialPublish,
+    finalSteps: finalStepsOf(job.report),
+    publishableFiles: Array.isArray(pub.changes) ? pub.changes.length : 0,
+    baseKnown: Boolean(pub.baseSha),
+  });
+}
+
+const EVIDENCE_SELECT = {
+  ownerId: true,
+  publishMode: true,
+  allowPartialPublish: true,
+  health: true,
+  report: true,
+} as const;
+
 export interface ActionResult {
   ok: boolean;
   status?: PublicationStatus;
@@ -257,9 +320,17 @@ export async function applyPublicationAction(
     }).catch(() => undefined);
     return { ok: true, status: to } as ActionResult;
   };
+  // Approve and retry queue a push to GitHub, so both re-run the publish policy on the persisted evidence.
+  const policyDenial = async (): Promise<ActionResult | null> => {
+    const job = await db.resurrection.findUnique({ where: { id: jobId }, select: EVIDENCE_SELECT });
+    const gate = job ? publicationGate(job, p) : { allowed: false, reasons: ['The job no longer exists.'] };
+    return gate.allowed ? null : deny('POLICY', gate.reasons.join(' '));
+  };
   if (action === 'approve') {
     if (p.status !== 'PENDING_APPROVAL') return deny('INVALID_STATE', 'Nothing is waiting for approval.');
     if (!opts.connectionActive) return deny('AUTH_REQUIRED', 'Reconnect your GitHub account first.', 401);
+    const denied = await policyDenial();
+    if (denied) return denied;
     return move('QUEUED', { allowFork: Boolean(opts.allowFork), lastError: null, lastErrorCode: null });
   }
   if (action === 'retry') {
@@ -267,6 +338,8 @@ export async function applyPublicationAction(
     if (p.attempts >= MAX_PUBLISH_ATTEMPTS)
       return deny('RETRY_LIMIT', 'The retry limit was reached. Download the patch and apply it manually.');
     if (!opts.connectionActive) return deny('AUTH_REQUIRED', 'Reconnect your GitHub account first.', 401);
+    const denied = await policyDenial();
+    if (denied) return denied;
     return move('QUEUED', { allowFork: opts.allowFork ?? p.allowFork, lastError: null, lastErrorCode: null });
   }
   return move('CANCELLED');

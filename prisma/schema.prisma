@@ -88,6 +88,9 @@ model Resurrection {
   lockedAt            DateTime?
   clientIp            String?
   cancelRequested     Boolean     @default(false)
+  /// SHA-256 of a random capability handed to the creating browser (HttpOnly cookie). Required to cancel an
+  /// anonymous job, so a job id seen in the public list is not enough to stop it. Null for owned/historic jobs.
+  cancelTokenHash     String?
   /// Ecosystem id selected by detection (npm, python, rust, ...). Null for historic jobs.
   ecosystem           String?
   packageManager      String?
@@ -109,7 +112,7 @@ model Resurrection {
 
   attempts    RepairAttempt[]
   events      JobEvent[]
-  ownerUser   User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerUser   User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   publication Publication?
   intel       RepositoryIntel?
   findings    Finding[]

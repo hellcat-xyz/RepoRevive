@@ -5,7 +5,7 @@ import { runPublication } from '@/engine/publish/publisher';
 import type { PipelineOutcome } from '@/engine/pipeline';
 import type { GithubAppConfig } from './config';
 import { getAccessToken } from './github/connection';
-import { appendJobEvent, createPublication, PrismaPublicationStore } from './publications';
+import { appendJobEvent, createPublication, PrismaPublicationStore, publicationGate } from './publications';
 
 /** After a job finishes: create its publication row (REVIEW_PR waits for approval, AUTO_PR is queued). Never throws. */
 export async function afterJob(
@@ -92,7 +92,18 @@ export async function processPublications(
     select: {
       id: true,
       resurrectionId: true,
-      resurrection: { select: { ownerId: true, ownerUser: { select: { login: true } } } },
+      changes: true,
+      baseSha: true,
+      resurrection: {
+        select: {
+          ownerId: true,
+          publishMode: true,
+          allowPartialPublish: true,
+          health: true,
+          report: true,
+          ownerUser: { select: { login: true } },
+        },
+      },
     },
   });
   const store = new PrismaPublicationStore(db);
@@ -106,6 +117,18 @@ export async function processPublications(
         where: { id: row.id },
         data: { status: 'BLOCKED', lastError: 'The job has no GitHub owner.', lastErrorCode: 'POLICY' },
       });
+      continue;
+    }
+    // Last gate before any GitHub write: the publish policy is re-evaluated on the persisted job evidence, so a
+    // queued row (for example a BLOCKED row that was retried) cannot publish a result that verification rejected.
+    const gate = publicationGate(row.resurrection, row);
+    if (!gate.allowed) {
+      const reason = gate.reasons.join(' ');
+      await db.publication.update({
+        where: { id: row.id },
+        data: { status: 'BLOCKED', lastError: reason, lastErrorCode: 'POLICY' },
+      });
+      emit({ level: 'warn', message: `Pull request not created: ${reason}`, data: { status: 'BLOCKED' } });
       continue;
     }
     let token: string;

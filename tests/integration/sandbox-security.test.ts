@@ -161,6 +161,74 @@ describe.runIf(enabled)('sandbox security (real containers)', () => {
     expect(await fs.readFile(path.join(outside.repoDir, 'precious.txt'), 'utf8')).toBe('keep');
   }, 120_000);
 
+  it('network preflight: probeTcp reports a reachable bridge service as open and a closed port as not', async () => {
+    const sb = box('itest-sec-probe');
+    await sb.ensureImage('node:22');
+    // A stand-in for a host service (e.g. the database) that a networked install container could reach.
+    const listener = execFileSync('docker', [
+      'run',
+      '-d',
+      '--rm',
+      '--label',
+      'reporevive.job=itest-sec-probe',
+      '--network',
+      'bridge',
+      '--cap-drop',
+      'ALL',
+      '--user',
+      '1000:1000',
+      '--entrypoint',
+      'node',
+      'node:22',
+      '-e',
+      "require('net').createServer(s => s.end()).listen(4555); setTimeout(() => process.exit(0), 60000)",
+    ])
+      .toString()
+      .trim();
+    try {
+      const ip = execFileSync('docker', [
+        'inspect',
+        '-f',
+        '{{.NetworkSettings.Networks.bridge.IPAddress}}',
+        listener,
+      ])
+        .toString()
+        .trim();
+      expect(ip).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+      await new Promise((r) => setTimeout(r, 1500));
+      const result = await sb.probeTcp([`${ip}:4555`, `${ip}:4556`, 'reporevive-no-such-host.invalid:80']);
+      expect(result).toEqual({
+        [`${ip}:4555`]: true,
+        [`${ip}:4556`]: false,
+        'reporevive-no-such-host.invalid:80': false,
+      });
+      await expect(sb.probeTcp(['$(id):1'])).rejects.toThrow(/Refusing probe target/);
+    } finally {
+      execFileSync('docker', ['rm', '-f', listener]);
+    }
+    expect(containersFor('itest-sec-probe')).toEqual([]);
+  }, 120_000);
+
+  it.runIf(process.platform !== 'win32')(
+    'a timed-out container is gone when run() returns, even if `docker kill` fails',
+    async () => {
+      const repo = await makeRepo({});
+      dirs.push(repo.jobDir);
+      // A docker CLI whose `kill` silently does nothing, as when the daemon refuses or loses the request.
+      const wrapper = path.join(repo.jobDir, 'docker-no-kill.sh');
+      await fs.writeFile(wrapper, '#!/bin/sh\n[ "$1" = kill ] && exit 0\nexec docker "$@"\n', {
+        mode: 0o755,
+      });
+      const jobId = 'itest-sec-nokill';
+      const sb = new DockerSandbox({ jobId, memory: '256m', cpus: '1', pidsLimit: 64, dockerBin: wrapper });
+      const r = await sb.run(spec(repo.repoDir, 'sleep 300', { timeoutMs: 2_000, label: 'install' }));
+      expect(r.timedOut).toBe(true);
+      // No polling: the container must already be gone, so nothing can race the host's workspace access.
+      expect(containersFor(jobId)).toEqual([]);
+    },
+    120_000,
+  );
+
   const foreignUidSupported =
     process.platform === 'linux' && typeof process.getuid === 'function' && process.getuid() !== 0;
   it.runIf(foreignUidSupported)(

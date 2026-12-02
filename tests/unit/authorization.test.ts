@@ -35,7 +35,9 @@ describe('job ownership', () => {
 });
 
 function fakeDb(row: { status: string; attempts?: number; allowFork?: boolean } | null) {
-  const state = row ? { id: 'p1', attempts: 0, allowFork: false, ...row } : null;
+  const state = row
+    ? { id: 'p1', attempts: 0, allowFork: false, changes: [{ path: 'a' }], baseSha: 'a'.repeat(40), ...row }
+    : null;
   const db = {
     publication: {
       findUnique: async () => state,
@@ -44,6 +46,26 @@ function fakeDb(row: { status: string; attempts?: number; allowFork?: boolean } 
         Object.assign(state, data);
         return { count: 1 };
       },
+    },
+    // Evidence of a fully verified job, so these tests exercise the state rules (the publish policy has its own).
+    resurrection: {
+      findUnique: async () => ({
+        ownerId: 'u1',
+        publishMode: 'REVIEW_PR',
+        allowPartialPublish: false,
+        health: 'REVIVED',
+        report: {
+          verification: {
+            final: {
+              steps: {
+                install: { status: 'passed' },
+                build: { status: 'passed' },
+                test: { status: 'passed' },
+              },
+            },
+          },
+        },
+      }),
     },
     $executeRaw: async () => 1,
   };

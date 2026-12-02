@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ResurrectionError } from '@/engine/core/errors';
 import { cacheEnvFor, imageFamily, isAllowedImage, isSafeEnvEntry } from '@/engine/core/images';
 import type { OutputListener, RunResult, RunSpec, Sandbox } from '@/engine/core/ports';
+import { isValidTarget } from './network-exposure';
 
 export interface DockerSandboxOptions {
   jobId: string;
@@ -44,6 +45,28 @@ const CLEANUP_SCRIPT =
   'chmod u+rwx /target 2>/dev/null; ' +
   'find /target -xdev -mindepth 1 -type d ! -perm -u=rwx -exec chmod u+rwx {} \\; 2>/dev/null; ' +
   'rm -rf -- /target/* /target/.[!.]* /target/..?*';
+
+/**
+ * Fixed TCP probe (targets arrive as argv). Prints one `RRPROBE {json}` line mapping each target to whether a
+ * connection was accepted within 3 s. DNS failures, refusals and timeouts count as not reachable.
+ */
+const PROBE_SCRIPT = [
+  "const net = require('net');",
+  'const targets = process.argv.slice(1);',
+  'const out = {};',
+  'let left = targets.length;',
+  "const done = () => { if (--left <= 0) { console.log('RRPROBE ' + JSON.stringify(out)); process.exit(0); } };",
+  'if (!left) { left = 1; done(); }',
+  'for (const t of targets) {',
+  "  const i = t.lastIndexOf(':');",
+  '  const s = net.connect({ host: t.slice(0, i), port: Number(t.slice(i + 1)), timeout: 3000 });',
+  '  let settled = false;',
+  '  const end = (open) => { if (settled) return; settled = true; out[t] = open; s.destroy(); done(); };',
+  "  s.on('connect', () => end(true));",
+  "  s.on('error', () => end(false));",
+  "  s.on('timeout', () => end(false));",
+  '}',
+].join('\n');
 
 /** True if the path exists (without following a final symlink). Errors other than ENOENT are rethrown. */
 async function pathExists(p: string): Promise<boolean> {
@@ -259,6 +282,10 @@ export class DockerSandbox implements Sandbox {
     } finally {
       this.active.delete(name);
     }
+    // A timed-out container must be gone before the host touches the workspace again: if `docker kill` failed,
+    // the CLI is SIGKILLed after a grace period but the container keeps running and could swap files for
+    // symlinks between the host's checks and its reads/writes. `rm -f` stops and removes it synchronously.
+    if (res.timedOut) await this.ensureGone(name);
     if (this.cancelled) throw new ResurrectionError('CANCELLED', 'The resurrection was cancelled.');
     return {
       exitCode: res.timedOut ? 124 : res.code,
@@ -344,6 +371,78 @@ export class DockerSandbox implements Sandbox {
         `Could not remove workspace ${hostDir}${reasons.length ? ` (${reasons.join('; ')})` : ''}`,
       );
     }
+  }
+
+  /**
+   * TCP-connect to each `host:port` from a sandbox container on the bridge network (the network clone and install
+   * use) and report which ones answered. Used by the worker's exposure preflight; the script is fixed and the
+   * targets are validated argv, never interpolated into a shell.
+   */
+  async probeTcp(targets: string[], timeoutMs = 60_000): Promise<Record<string, boolean>> {
+    for (const t of targets)
+      if (!isValidTarget(t)) throw new ResurrectionError('INTERNAL', `Refusing probe target ${t}`);
+    if (!isAllowedImage(CLEANUP_IMAGE))
+      throw new ResurrectionError('INTERNAL', `Refusing unexpected image ${CLEANUP_IMAGE}`);
+    await this.ensureImage(CLEANUP_IMAGE);
+    const name = `rr-${this.opts.jobId.slice(0, 24)}-probe-${randomBytes(3).toString('hex')}`;
+    const res = await this.exec(
+      [
+        'run',
+        '--rm',
+        '--name',
+        name,
+        '--label',
+        `reporevive.job=${this.opts.jobId}`,
+        '--network',
+        'bridge',
+        '--cap-drop',
+        'ALL',
+        '--security-opt',
+        'no-new-privileges',
+        '--read-only',
+        '--memory',
+        '128m',
+        '--cpus',
+        '0.5',
+        '--pids-limit',
+        '32',
+        '--ipc',
+        'none',
+        '--user',
+        hostUser(),
+        '--entrypoint',
+        '',
+        CLEANUP_IMAGE,
+        'node',
+        '-e',
+        PROBE_SCRIPT,
+        ...targets,
+      ],
+      undefined,
+      timeoutMs,
+      () => spawn(this.docker, ['kill', name], { stdio: 'ignore' }).on('error', () => undefined),
+    );
+    const line = res.output
+      .split(/\r?\n/)
+      .reverse()
+      .find((l) => l.startsWith('RRPROBE '));
+    if (res.code !== 0 || !line)
+      throw new ResurrectionError(
+        'INTERNAL',
+        `Network preflight failed (exit ${res.code}${res.timedOut ? ', timed out' : ''}): ${res.output.trim().slice(-300)}`,
+      );
+    const parsed = JSON.parse(line.slice('RRPROBE '.length)) as Record<string, unknown>;
+    return Object.fromEntries(targets.map((t) => [t, parsed[t] === true]));
+  }
+
+  /** Force-remove a container and fail loudly if it may still be running. */
+  private async ensureGone(name: string): Promise<void> {
+    const rm = await this.exec(['rm', '-f', name], undefined, 60_000);
+    if (rm.code === 0 || /No such container/i.test(rm.output)) return;
+    throw new ResurrectionError(
+      'INTERNAL',
+      `Container ${name} exceeded its timeout and could not be removed: ${rm.output.trim().slice(-300)}`,
+    );
   }
 
   /** Kill leftover containers for this job (e.g. after a crash). */

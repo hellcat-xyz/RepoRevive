@@ -8,12 +8,14 @@ import { HttpMavenRegistry } from '@/engine/ecosystems/maven/registry-http';
 import { HttpPypiRegistry } from '@/engine/ecosystems/python/registry-http';
 import { HttpNpmRegistry } from '@/engine/ecosystems/npm/registry-http';
 import { OsvVulnerabilityDatabase } from '@/engine/intel/osv-http';
+import { redactSecrets } from '@/engine/intel/secrets';
 import { BudgetedLlm, LlmBudget } from '@/engine/llm/budget';
 import { OpenAiCompatibleClient } from '@/engine/llm/openai-client';
 import { type JobReporter, ResurrectionPipeline } from '@/engine/pipeline';
 import { GitHubUpstreamResolver } from '@/engine/upstream/github-http';
 import { parseGitHubUrl } from '@/lib/github';
 import { DockerSandbox } from '@/sandbox/docker-sandbox';
+import { exposureTargets, exposureVerdict } from '@/sandbox/network-exposure';
 import { config } from '@/server/config';
 import { pipelineConfigFor } from '@/server/job-config';
 import { prisma } from '@/server/db';
@@ -142,7 +144,7 @@ async function runJob(jobId: string): Promise<void> {
         status: 'FAILED',
         health: 'UNRECOVERABLE',
         errorCode: 'INTERNAL',
-        errorMessage: err instanceof Error ? err.message : String(err),
+        errorMessage: redactSecrets(err instanceof Error ? err.message : String(err)).slice(0, 2000),
       })
       .catch(() => undefined);
   } finally {
@@ -191,8 +193,21 @@ async function loop() {
   }
 }
 
+/** Refuse to run untrusted install scripts when they could reach the database or cloud metadata (see network-exposure.ts). */
+async function networkPreflight() {
+  const probe = new DockerSandbox({ jobId: 'preflight', ...cfg.sandbox });
+  const verdict = exposureVerdict(
+    await probe.probeTcp(exposureTargets(cfg.databaseUrl)),
+    cfg.allowExposedServices,
+  );
+  if (!verdict.ok) throw new Error(verdict.message);
+  if (verdict.exposed.length) console.warn(`[worker] ${verdict.message}`);
+  else console.info(`[worker] ${verdict.message}`);
+}
+
 async function main() {
   await DockerSandbox.assertAvailable();
+  await networkPreflight();
   await fs.mkdir(path.join(cfg.dataDir, 'jobs'), { recursive: true });
   const stale = await recoverStaleJobs(prisma, STALE_AFTER_MS);
   lastRecovery = Date.now();

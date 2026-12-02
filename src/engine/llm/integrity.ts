@@ -21,6 +21,24 @@ const isTestFile = (p: string) =>
     p,
   );
 
+/** npm scripts that run without being named: install lifecycle hooks and pre/post hooks of other scripts. */
+const LIFECYCLE_SCRIPTS = new Set([
+  'preinstall',
+  'install',
+  'postinstall',
+  'prepare',
+  'prepublish',
+  'prepublishOnly',
+  'prepack',
+  'postpack',
+  'dependencies',
+]);
+function isAutoRunScript(name: string, scripts: Record<string, string>): boolean {
+  if (LIFECYCLE_SCRIPTS.has(name)) return true;
+  const hook = /^(?:pre|post)(.+)$/.exec(name);
+  return Boolean(hook && (hook[1]! in scripts || LIFECYCLE_SCRIPTS.has(hook[1]!)));
+}
+
 function scriptsOf(raw: string | null): Record<string, string> | null {
   if (raw === null) return null;
   try {
@@ -56,6 +74,13 @@ export function checkEditIntegrity(path: string, before: string | null, after: s
   if (/(?:^|\/)package\.json$/.test(path)) {
     const a = scriptsOf(before);
     const b = scriptsOf(after);
+    if (b) {
+      // Lifecycle hooks run automatically on `npm install` (and pre/post hooks around every script), on the user's
+      // machine once the patch is applied. A model steered by repository content must not add or rewrite them.
+      for (const [name, cmd] of Object.entries(b))
+        if (isAutoRunScript(name, b) && (a?.[name] ?? null) !== cmd)
+          return `Edit adds or changes the automatically run "${name}" script in ${path}.`;
+    }
     if (a && b) {
       for (const name of Object.keys(a))
         if (!(name in b)) return `Edit removes the "${name}" script from ${path}.`;

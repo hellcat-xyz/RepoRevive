@@ -25,6 +25,8 @@ export async function createJob(
     allowForkPublish?: boolean;
     deepAnalysis?: boolean;
     autoRepair?: boolean;
+    /** SHA-256 of the anonymous cancel capability (see job-capability.ts). */
+    cancelTokenHash?: string | null;
   },
 ) {
   return db.resurrection.create({
@@ -39,6 +41,7 @@ export async function createJob(
       allowForkPublish: input.allowForkPublish ?? JOB_SETTING_DEFAULTS.allowFork,
       deepAnalysis: input.deepAnalysis ?? JOB_SETTING_DEFAULTS.deepAnalysis,
       autoRepair: input.autoRepair ?? JOB_SETTING_DEFAULTS.autoRepair,
+      cancelTokenHash: input.cancelTokenHash ?? null,
     },
     select: { id: true },
   });
