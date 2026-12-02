@@ -371,6 +371,13 @@ is running, and the job page says so.
 The worker controls Docker, which is root-equivalent on Linux. Run it on a dedicated machine or VM if you accept
 repositories from other people.
 
+Before it accepts jobs, the worker checks from a sandbox container whether networked steps (clone and install) can
+reach the database or the cloud metadata service, and exits with an explanation if they can. On Docker Desktop
+(Windows and macOS) this check fails with the compose database, because Docker Desktop forwards
+`host.docker.internal` to ports the host publishes on 127.0.0.1. Either run the worker on a Linux host with the
+firewall rules in [SECURITY.md](SECURITY.md#deployment-requirements), or, on a trusted single-user machine that only
+processes repositories you trust, set `SANDBOX_ALLOW_EXPOSED_SERVICES=true` to accept the risk.
+
 ### Optional: GitHub draft pull requests
 
 Patch-only is the default and needs no GitHub configuration. To enable publishing, set all of `GITHUB_APP_CLIENT_ID`,
@@ -422,18 +429,19 @@ All variables are validated in [`src/server/config.ts`](src/server/config.ts).
 
 ### Worker and sandbox
 
-| Variable                                                                                            | Default                    | Purpose                                                                                                                                       |
-| --------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WORKER_CONCURRENCY`                                                                                | `2`                        | Jobs each worker runs in parallel.                                                                                                            |
-| `JOB_TIMEOUT_MINUTES`                                                                               | `45`                       | Time budget per job. Once spent, the repair loop stops and remaining projects are skipped.                                                    |
-| `WORKER_SHUTDOWN_GRACE_SECONDS`                                                                     | `60`                       | How long a stopping worker waits before handing jobs back.                                                                                    |
-| `MAX_REPAIR_ATTEMPTS`                                                                               | `12`                       | Repair attempts per project.                                                                                                                  |
-| `MAX_SUBPROJECTS`                                                                                   | `4`                        | Most projects verified per repository.                                                                                                        |
-| `SANDBOX_MEMORY`, `SANDBOX_CPUS`, `SANDBOX_PIDS_LIMIT`                                              | `2g`, `2`, `512`           | Container limits.                                                                                                                             |
-| `CLONE_TIMEOUT_SECONDS`, `INSTALL_TIMEOUT_SECONDS`, `BUILD_TIMEOUT_SECONDS`, `TEST_TIMEOUT_SECONDS` | `180`, `600`, `600`, `600` | Per-command timeouts. The container is killed when a timeout is reached.                                                                      |
-| `SANDBOX_NETWORK_FOR_BUILD`                                                                         | `false`                    | Gives build and test network access.                                                                                                          |
-| `MAX_FILES_MODIFIED`, `MAX_PATCH_KB`                                                                | `50`, `1024`               | Per-job change budgets.                                                                                                                       |
-| `RUNTIME_VERIFICATION`, `RUNTIME_STARTUP_SECONDS`                                                   | `false`, `60`              | Optional probe that starts a Node.js app's `start` script offline and sends GET requests to discovered routes. It does not affect acceptance. |
+| Variable                                                                                            | Default                    | Purpose                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKER_CONCURRENCY`                                                                                | `2`                        | Jobs each worker runs in parallel.                                                                                                                              |
+| `JOB_TIMEOUT_MINUTES`                                                                               | `45`                       | Time budget per job. Once spent, the repair loop stops and remaining projects are skipped.                                                                      |
+| `WORKER_SHUTDOWN_GRACE_SECONDS`                                                                     | `60`                       | How long a stopping worker waits before handing jobs back.                                                                                                      |
+| `MAX_REPAIR_ATTEMPTS`                                                                               | `12`                       | Repair attempts per project.                                                                                                                                    |
+| `MAX_SUBPROJECTS`                                                                                   | `4`                        | Most projects verified per repository.                                                                                                                          |
+| `SANDBOX_MEMORY`, `SANDBOX_CPUS`, `SANDBOX_PIDS_LIMIT`                                              | `2g`, `2`, `512`           | Container limits.                                                                                                                                               |
+| `CLONE_TIMEOUT_SECONDS`, `INSTALL_TIMEOUT_SECONDS`, `BUILD_TIMEOUT_SECONDS`, `TEST_TIMEOUT_SECONDS` | `180`, `600`, `600`, `600` | Per-command timeouts. The container is killed when a timeout is reached.                                                                                        |
+| `SANDBOX_NETWORK_FOR_BUILD`                                                                         | `false`                    | Gives build and test network access.                                                                                                                            |
+| `SANDBOX_ALLOW_EXPOSED_SERVICES`                                                                    | `false`                    | Lets the worker start even though networked sandbox steps can reach the database or cloud metadata (startup preflight). Only for a trusted single-user machine. |
+| `MAX_FILES_MODIFIED`, `MAX_PATCH_KB`                                                                | `50`, `1024`               | Per-job change budgets.                                                                                                                                         |
+| `RUNTIME_VERIFICATION`, `RUNTIME_STARTUP_SECONDS`                                                   | `false`, `60`              | Optional probe that starts a Node.js app's `start` script offline and sends GET requests to discovered routes. It does not affect acceptance.                   |
 
 ### Repository analysis
 
@@ -522,25 +530,26 @@ RepoRevive assumes the cloned repository is hostile. Its install scripts, build 
 secrets, reach the network, exhaust resources, escape the container, plant symlinks for the host to follow, or rewrite
 files so that a broken project looks fixed.
 
-| Boundary         | What the code enforces                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Container        | `--cap-drop ALL`, `--security-opt no-new-privileges`, `--read-only`, `--tmpfs /tmp`, a non-root `--user`, `--memory`/`--memory-swap`, `--cpus`, `--pids-limit` and `--ipc none`. The only mounts are the job workspace and a per-job cache, and the Docker socket is never mounted. Images must match the allow-list.                                                                |
-| Network          | Clone, dependency install and lockfile regeneration get network access. Build, test, checks and the runtime probe run with `--network none`, unless `SANDBOX_NETWORK_FOR_BUILD=true`.                                                                                                                                                                                                |
-| Host process     | Docker is called through `spawn` with argv arrays. The host never runs `git` or any repository code. Cloning happens in a container, and patches are generated in TypeScript.                                                                                                                                                                                                        |
-| Filesystem       | All host access to the clone goes through `Workspace`. It rejects absolute paths, `..`, backslashes, NUL bytes and symlinks anywhere on the path, and caps reads at 8 MiB.                                                                                                                                                                                                           |
-| Tampering        | After each verification command, manifests and engine-edited files are rewritten to the content the engine expects. The patch is built only from engine-tracked edits, so files that scripts change never reach it.                                                                                                                                                                  |
-| Credentials      | The sandbox receives only environment variables the engine builds. Names matching `DATABASE_URL`, `LLM_API_KEY`, `GITHUB_*`, `DOCKER_*`, `AWS_*`, `REPOREVIVE_*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*` or `*PRIVATE_KEY*` are refused.                                                                                                                                   |
-| Redaction        | Token formats, private keys, credentials in database URLs and high-entropy secret assignments are redacted from job events, verification logs, finding evidence, LLM context and PR bodies.                                                                                                                                                                                          |
-| Patch validation | Patch paths that git would quote, `.`/`..` segments and binary content are refused. LLM edits pass the path, integrity and size guards described above, and are then verified like any other fix.                                                                                                                                                                                    |
-| Lifetime         | Each sandbox command has a timeout that runs `docker kill`. Cancelling kills the job's running containers, which are labelled `reporevive.job=<id>`. The job workspace is removed after every outcome, including failure and cancellation.                                                                                                                                           |
-| API              | GitHub URLs are parsed and canonicalised to `https://github.com/<owner>/<repo>`, rejecting other hosts, credentials and ports. Private or missing repositories are rejected by an API pre-check. Bodies are validated with zod, and job creation is rate-limited. Responses carry `nosniff`, `X-Frame-Options: DENY`, a referrer policy and a permissions policy.                    |
-| Job ownership    | Jobs started while signed in belong to that user, and other users get 404 on every job route. Publication routes, cancelling an owned job and GitHub disconnect require the `Origin` header to match `APP_BASE_URL`.                                                                                                                                                                 |
-| GitHub           | Tokens are encrypted with AES-256-GCM, with the user id as associated data, and are decrypted only inside the publish call. OAuth state is random, HMAC-signed, compared in constant time and single-use. The publisher only creates trees, commits, a new branch, a fork and a draft PR. There is no code path that merges, approves, force-pushes or writes to the default branch. |
+| Boundary         | What the code enforces                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container        | `--cap-drop ALL`, `--security-opt no-new-privileges`, `--read-only`, `--tmpfs /tmp`, a non-root `--user`, `--memory`/`--memory-swap`, `--cpus`, `--pids-limit` and `--ipc none`. The only mounts are the job workspace and a per-job cache, and the Docker socket is never mounted. Images must match the allow-list.                                                                                                                         |
+| Network          | Clone, dependency install and lockfile regeneration get network access. Build, test, checks and the runtime probe run with `--network none`, unless `SANDBOX_NETWORK_FOR_BUILD=true`. At startup the worker probes the database and cloud-metadata addresses from a sandbox container and refuses to run jobs if any answers, unless `SANDBOX_ALLOW_EXPOSED_SERVICES=true`. This is detection, not a firewall: see [Known gaps](#known-gaps). |
+| Host process     | Docker is called through `spawn` with argv arrays. The host never runs `git` or any repository code. Cloning happens in a container, and patches are generated in TypeScript.                                                                                                                                                                                                                                                                 |
+| Filesystem       | All host access to the clone goes through `Workspace`. It rejects absolute paths, `..`, backslashes, NUL bytes and symlinks anywhere on the path, and caps reads at 8 MiB.                                                                                                                                                                                                                                                                    |
+| Tampering        | After each verification command, manifests and engine-edited files are rewritten to the content the engine expects. The patch is built only from engine-tracked edits, so files that scripts change never reach it.                                                                                                                                                                                                                           |
+| Credentials      | The sandbox receives only environment variables the engine builds. Names matching `DATABASE_URL`, `LLM_API_KEY`, `GITHUB_*`, `DOCKER_*`, `AWS_*`, `REPOREVIVE_*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*` or `*PRIVATE_KEY*` are refused.                                                                                                                                                                                            |
+| Redaction        | Token formats, private keys, credentials in database URLs and high-entropy secret assignments are redacted from job events (including publication events), verification logs, finding evidence, worker crash messages, LLM context and PR bodies.                                                                                                                                                                                             |
+| Patch validation | Patch paths that git would quote, `.`/`..` segments and binary content are refused. LLM edits pass the path, integrity and size guards described above (including a ban on adding or changing npm lifecycle and pre/post hook scripts), and are then verified like any other fix.                                                                                                                                                             |
+| Lifetime         | Each sandbox command has a timeout that runs `docker kill`; a timed-out container is then force-removed before the host touches the workspace again, and the job fails if that is impossible. Cancelling kills the job's running containers, which are labelled `reporevive.job=<id>`. The job workspace is removed after every outcome, including failure and cancellation.                                                                  |
+| API              | GitHub URLs are parsed and canonicalised to `https://github.com/<owner>/<repo>`, rejecting other hosts, credentials and ports. Private or missing repositories are rejected by an API pre-check. Bodies are validated with zod, and job creation is rate-limited per client address (the rightmost `X-Forwarded-For` entry). Responses carry `nosniff`, `X-Frame-Options: DENY`, a referrer policy and a permissions policy.                  |
+| Job ownership    | Jobs started while signed in belong to that user, and other users get 404 on every job route. Cancelling an anonymous job needs the capability cookie (`HttpOnly`, `SameSite=Strict`) issued to the browser that started it; only its SHA-256 is stored. Publication routes, cancelling an owned job and GitHub disconnect require the `Origin` header to match `APP_BASE_URL`.                                                               |
+| GitHub           | Tokens are encrypted with AES-256-GCM, with the user id as associated data, and are decrypted only inside the publish call. OAuth state is random, HMAC-signed, compared in constant time and single-use. The publisher only creates trees, commits, a new branch, a fork and a draft PR. There is no code path that merges, approves, force-pushes or writes to the default branch.                                                          |
 
 ### Publishing rules
 
-`evaluatePublishPolicy` (`src/engine/publish/policy.ts`) runs when a job finishes. A publication is allowed only if
-all of these hold:
+`evaluatePublishPolicy` (`src/engine/publish/policy.ts`) runs when a job finishes, again on every approve or retry,
+and once more in the worker immediately before anything is written to GitHub, using the job evidence stored in the
+database. A publication is allowed only if all of these hold:
 
 - The job owner chose a PR mode.
 - The health is `REVIVED`, or `PARTIALLY_REVIVED` with the _publish partial repair_ option.
@@ -560,17 +569,22 @@ The publisher also enforces these rules:
 
 ### Known gaps
 
-- **Anonymous jobs are public.** Jobs started without signing in have no owner. Anyone can view them, they appear in
-  the recent-jobs list, and anyone can cancel them.
-- **Rate limit.** The rate limit is in memory, applies per process and only to job creation. It keys on the first
-  `X-Forwarded-For` value, so it needs a trusted reverse proxy in front of it.
-- **Publish policy on retry.** The policy is evaluated when the publication is created. Retrying a `BLOCKED`
-  publication re-queues it without evaluating the policy again.
-- **Redaction coverage.** Attempt rationales and diffs are stored as generated. Publication events and worker crash
-  messages are not passed through the redactor.
+- **No egress firewall in code.** Clone and install need the network, and install runs repository code. RepoRevive
+  cannot restrict where those containers connect; the startup preflight only detects the database and metadata
+  addresses it knows about. On Docker Desktop, install containers can reach host services through
+  `host.docker.internal` and other containers by IP. Production needs the host firewall described in
+  [SECURITY.md](SECURITY.md#deployment-requirements).
+- **Anonymous jobs are public to read.** Jobs started without signing in appear in the recent-jobs list and anyone
+  can view them by id. Only the creating browser can cancel them.
+- **Rate limit.** The rate limit is in memory, applies per process and only to job creation. It keys on the rightmost
+  `X-Forwarded-For` entry, which is reliable only behind a reverse proxy that appends the client address. Exposed
+  directly, a client can still choose that value.
+- **Redaction coverage.** Attempt rationales and diffs are stored as generated.
 - **Job deadline.** `JOB_TIMEOUT_MINUTES` is a budget, not a hard kill. Per-command timeouts still apply.
 - **Orphan containers.** They are reaped on cancel, at job end and on shutdown. Nothing sweeps them at worker startup.
 - **Docker access.** Docker access is root-equivalent on Linux, so the worker host must be trusted and dedicated.
+
+See [SECURITY.md](SECURITY.md) for the threat model, the fixed vulnerabilities and how to report new ones.
 
 ## Limitations
 
