@@ -1,376 +1,624 @@
 # RepoRevive
 
 [![CI](https://github.com/hellcat-xyz/RepoRevive/actions/workflows/ci.yml/badge.svg)](https://github.com/hellcat-xyz/RepoRevive/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-RepoRevive repairs a broken public GitHub repository and shows its evidence. You paste a repository URL. It clones
-the repository into a locked-down Docker sandbox, records why install, build or test fail today, applies targeted
-fixes one at a time, keeps only the fixes that the sandbox verifies, and gives you a report plus a `git apply`-ready
-patch. If you opt in, it opens a **draft** pull request with exactly those verified changes.
+Repository recovery with isolated execution and verified repairs.
+
+RepoRevive takes a public GitHub repository that no longer installs, builds or passes its tests, and tries to make it
+work again. It runs the project inside a locked-down Docker container and records how it fails. It then applies small,
+targeted fixes one at a time and keeps a fix only when re-running the project shows that it helped. The output is a
+report and a `git apply`-ready patch. If you sign in with GitHub and opt in, it can also open a **draft** pull request
+containing exactly the verified changes.
 
 RepoRevive works on the repository you give it. It does not search GitHub for abandoned projects.
 
-## Problem
+## Screenshots
 
-Old projects stop working without anyone touching them. npm 7 made peer-dependency conflicts fatal, Node 17 moved to
-OpenSSL 3, `git://` URLs stopped working on GitHub, packages were unpublished, and native modules no longer compile
-on current runtimes. Fixing these by hand means rediscovering the failure, guessing a fix, and hoping it does not
-break something else. Automated tools that just bump everything to `latest` usually make it worse.
+These screenshots show a real run of [`request/request`](https://github.com/request/request) at commit `3c0cddc` on a
+production build.
 
-RepoRevive runs the project the way CI would, classifies the failure, tries the least invasive fix first, and
-re-runs everything after each change. A fix that does not measurably help is rolled back byte for byte.
+| Home                                                   | Recovery job                                                                                 | Report                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ![Home page with URL input](docs/screenshots/home.png) | ![Job in the repair stage](docs/screenshots/job.png)                                         | ![Final report for request/request](docs/screenshots/result.png)       |
+| Submit a public GitHub URL and choose job options.     | Stage progress, repository intelligence and the detected project while the job is repairing. | The final report: health, coverage, kept fixes and artifact downloads. |
+
+## The problem
+
+A project can stop working without anyone changing a line of it, because the ecosystem around it moves on:
+
+- **Dependency resolution changes.** npm 7 made peer-dependency conflicts fatal (`ERESOLVE`), and pip's resolver became strict.
+- **Versions disappear.** Pinned packages, crates or Maven artifacts get yanked or unpublished. `git://` dependency URLs stopped working on GitHub.
+- **Runtimes move.** Node 17 switched to OpenSSL 3, Python 3.10 removed the `collections` ABC aliases, and native modules such as `node-sass` no longer compile on current toolchains.
+- **Builds and tests break.** Imports that only resolved on a case-insensitive filesystem fail, a lockfile drifts from its manifest, or the CI configuration targets retired runners and action versions.
+
+Fixing this by hand means rediscovering each failure, guessing at a fix, and checking that the fix did not break
+something else. Bumping every dependency to `latest` usually swaps one set of failures for another.
+
+## How RepoRevive works
+
+1. **Submission.** You paste a `github.com/<owner>/<repo>` URL. The server canonicalises it and asks the GitHub API
+   whether the repository is public and within the size limit before creating a job.
+2. **Clone.** A worker claims the job and runs `git clone --depth 1` inside a sandbox container.
+3. **Inspection.** On the host, RepoRevive reads the clone without running anything. It builds a file inventory and
+   an import graph, then runs static rules, a secret scan and optional OSV vulnerability lookups.
+4. **Ecosystem detection.** Each ecosystem adapter scores the repository. Companion folders such as `client/` and
+   `server/` become separate projects.
+5. **Baseline.** Install, build and test run on the untouched code, followed by type check, lint or `go vet` where
+   the project defines them.
+6. **Failure analysis.** Log output is classified into issues with stable fingerprints and log evidence, for example
+   `peer-conflict`, `missing-version`, `openssl-legacy` or `toolchain-mismatch`.
+7. **Repair proposal.** For each issue, strategies are tried from least to most invasive: configuration, then runtime
+   pins, then dependency pins, then replacements. If an LLM is configured, a source edit comes last.
+8. **Isolated repair execution.** The candidate edit is applied and the affected steps run again in the sandbox.
+9. **Verification.** `decideAcceptance` compares the new run with the previous one. Rejected edits are rolled back.
+   After the repair loop, a clean reinstall and final run determine the health.
+10. **Patch and report.** The patch is generated in TypeScript from the edits the engine kept. The report is available
+    as JSON and Markdown.
+11. **Draft PR (optional).** If the job owner chose a PR mode and the result passes the publish policy, the worker
+    commits the kept changes to a new branch and opens a draft pull request.
+
+The acceptance rule (`src/engine/core/verification.ts`) keeps a fix only if both of these hold:
+
+- No step that was passing before the fix stops passing.
+- Either a failing step now passes, or the targeted issue is gone and the remaining failure has not moved to an
+  earlier step.
+
+Anything else is rolled back. Health is `REVIVED` only when the final clean verification passes every required step.
+A generated fix, deterministic or from the LLM, counts for nothing until the sandbox run supports it.
+
+```mermaid
+flowchart TD
+  A[Submit GitHub URL] --> B[Pre-check: public repo, size limit]
+  B --> C[Clone in sandbox]
+  C --> D[Inspect on host, read-only]
+  D --> E[Detect ecosystems and projects]
+  E --> F[Baseline: install, build, test, checks]
+  F --> G{Failures?}
+  G -- no --> J
+  G -- yes --> H[Diagnose issues]
+  H --> I[Next strategy for next issue]
+  I --> K[Apply edit, re-run in sandbox]
+  K --> L{decideAcceptance}
+  L -- keep --> M[Record as verified]
+  L -- reject --> N[Roll back edit]
+  M --> O{Issues left and budget left?}
+  N --> O
+  O -- yes --> I
+  O -- no --> J[Clean reinstall and final verification]
+  J --> P[Health, coverage, report, patch]
+  P --> Q{PR mode and policy passes?}
+  Q -- yes --> R[Draft PR on a new branch]
+  Q -- no --> S[Patch and report only]
+```
+
+## Features
+
+### Repository analysis
+
+- **Ecosystem detection.** Each adapter reports a confidence score, and close scores are reported as ambiguous.
+- **Projects and workspaces.** Companion folders such as `client/` and `server/` are verified as separate projects,
+  each with its own runtime and repair budget. npm, Yarn and pnpm workspaces, Cargo workspaces, `go.work` and
+  multi-module Maven builds each count as one project.
+- **Inventory.** Every file is classified (source, test, manifest, lockfile, CI, Dockerfile, docs, generated, binary),
+  and `.gitignore` is respected. Package managers, monorepo tools and frameworks are recorded with the file that
+  proves them.
+- **Import graph.** Imports are resolved for JS/TS, Python, Go, Rust and Java/Kotlin. The result shows modules,
+  cycles, entry points, HTTP routes and data models.
+- **Static findings.** Each finding has a severity, file, line and redacted evidence. The checks cover:
+  - broken relative imports, and missing named exports in JS/TS
+  - committed secrets and `.env` files
+  - risky patterns such as string-built shell or SQL commands, `eval` and disabled TLS checks
+  - unpinned or end-of-life Docker base images
+  - a few narrow bug patterns
+- **Vulnerability lookups.** Exact lockfile versions are checked against [OSV](https://osv.dev) for npm, PyPI,
+  crates.io, Go and Maven.
+
+### Recovery engine
+
+- **Deterministic strategies first.** These are config changes, runtime pins and era-matched version pins. They are
+  listed per ecosystem below.
+- **Era-matched pins.** When a version must be pinned, RepoRevive picks the newest release published before the
+  repository's last commit, rather than `latest`.
+- **Optional LLM-assisted repair.** This uses any OpenAI-compatible chat completions API and runs only when
+  `LLM_API_KEY` is set. A second call to the same model reviews each proposal, and the proposal is refused unless the
+  reviewer approves it as not high-risk.
+- **LLM edit guards.** Edits are rejected before they run if they skip or delete tests, remove assertions or
+  `package.json` scripts, or add `|| true` or `exit 0`. Edits that touch lockfiles, CI files, credential files,
+  `node_modules` or `.git` are also rejected.
+- **Transactional repairs.** The engine applies, verifies, then keeps or rolls back each fix. An exception during
+  verification also rolls back. Each distinct proposal is tried at most once, and attempts are bounded by
+  `MAX_REPAIR_ATTEMPTS`.
+- **Change budgets.** `MAX_FILES_MODIFIED`, `MAX_PATCH_KB` and per-job LLM request and token limits apply.
+
+### Execution and security
+
+- **Docker sandbox.** Every command that touches repository content runs in a container with no capabilities, a
+  read-only root, a non-root user and resource limits. Build and test run with no network.
+- **Manifest restoration.** Manifests are restored after each verification command, and only engine-tracked edits can
+  reach the patch.
+- **Cleanup.** Per-job workspaces are removed after every outcome, and labelled containers are reaped on cancel, at
+  job end and on worker shutdown.
+- **Credentials.** Secrets stay on the host, and secret-like values are redacted from logs, findings, LLM context and
+  PR text.
+
+See [Security](#security) for the details and the gaps.
+
+### Reports and GitHub
+
+- **Labels.** Every attempt is labelled `VERIFIED` (runtime), `VERIFIED_STATIC`, `REVERTED`, `SUGGESTED` (unverified)
+  or `ERROR`. Only verified changes reach the patch.
+- **Health and coverage.** Health is `REVIVED`, `PARTIALLY_REVIVED` or `UNRECOVERABLE`. It is reported alongside
+  coverage (`full`, `build-only`, `install-only`, `failing`, `blocked`, `none`), so a project without tests is never
+  shown as fully tested.
+- **Downloads.** `.patch`, `report.json` and `report.md`.
+- **Live progress.** Progress streams over Server-Sent Events with resumable cursors, and a job can be cancelled at
+  any time.
+- **Draft pull requests.** These are optional and come in two modes: _Review, then PR_ and _Automatic PR_.
+
+## Supported ecosystems
+
+Support is not equally mature across ecosystems. Only Node.js has a repair that is exercised end to end in real
+containers.
+
+| Ecosystem | Detected from                                                                              | Package managers                    | Sandbox commands (install / build / test)                                                            | Extra checks     | Evidence of repairs                                                                        |
+| --------- | ------------------------------------------------------------------------------------------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| Node.js   | `package.json`                                                                             | npm, pnpm, Yarn (Classic and Berry) | `npm ci` or the manager's frozen install; `run build` if defined; `test`                             | type check, lint | Real Docker repair test (`demo/peer-conflict-app`) and a recorded run of `request/request` |
+| Python    | `pyproject.toml`, `setup.py/cfg`, `requirements*.txt`, `Pipfile`, `poetry.lock`, `uv.lock` | pip, Poetry, uv, Pipenv             | venv and install; `compileall`; `pytest` or `unittest`                                               | none             | Scripted-sandbox pipeline tests; image smoke test                                          |
+| Rust      | `Cargo.toml`, `Cargo.lock`, `rust-toolchain[.toml]`                                        | Cargo                               | `cargo fetch`; `cargo check --workspace --all-targets --offline`; `cargo test --workspace --offline` | none             | Scripted-sandbox pipeline tests; image smoke test                                          |
+| Go        | `go.mod`, `go.sum`, `go.work`                                                              | Go modules                          | `go mod download`; `go build ./...`; `go test ./...`                                                 | `go vet`         | Scripted-sandbox pipeline tests; image smoke test                                          |
+| Java      | `pom.xml`                                                                                  | Maven                               | `dependency:go-offline`; offline `test-compile`; offline `test`                                      | none             | Scripted-sandbox pipeline tests; image smoke test                                          |
+| Static    | `index.html` or another root `*.html`, with no manifest                                    | none                                | nothing is executed; local references in HTML and CSS are checked                                    | none             | Scripted-sandbox pipeline tests                                                            |
+
+Gradle, .NET (NuGet) and Bun projects are recognised by the inventory but have no install/build/test adapter. The
+job log, the UI and any PR body list them as "detected but not executed".
+
+Runtime images come only from an allow-list in `src/engine/core/images.ts`:
+
+- `node:<major>`
+- `python:3.<minor>-slim`
+- `rust:1.<minor>-slim`
+- `golang:1.<minor>`
+- `maven:3.9-eclipse-temurin-{8,11,17,21}`
+
+The version is chosen from files such as `.nvmrc`, `engines`, `requires-python`, `rust-toolchain` or the `go`
+directive.
+
+### Deterministic strategies
+
+The table lists strategies in order of invasiveness (1 is the least invasive). Strategies marked with † query a
+package registry and choose an era-matched version.
+
+| Ecosystem | Strategies                                                                                                                                                                                                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js   | `.npmrc` `legacy-peer-deps` (1), `git://` → `git+https://` (1), import path letter-case fix (1), broken upstream download pinned to an existing commit (2), Node version pin in `.nvmrc` (2), npm lockfile regeneration (3), missing version re-pin† (3), missing dependency added† (3), `@types` pin† (3), `node-sass` → `sass`† (4) |
+| Python    | lockfile regeneration for Poetry, uv and Pipenv (1), pytest `pythonpath` (1), `.python-version` pin (2), unavailable version re-pin† (3), resolver conflict relaxed† (3), missing dependency added† (3), `collections` → `collections.abc` rewrite (4)                                                                                |
+| Rust      | `Cargo.lock` regeneration (1), nonexistent feature removed (1), toolchain pin (2), missing or yanked crate re-pin† (3), missing crate added† (3)                                                                                                                                                                                      |
+| Go        | `go mod tidy` (1), `.go-version` pin (2), unavailable module version re-pin† (3). Checksum mismatches are never auto-fixed.                                                                                                                                                                                                           |
+| Java      | `http://` repositories in the root `pom.xml` upgraded to `https://` (1), `.java-version` pin (2), unavailable artifact version re-pin† (3)                                                                                                                                                                                            |
+| Static    | case-mismatched local references fixed (2), verified statically                                                                                                                                                                                                                                                                       |
+| Security  | vulnerable direct npm dependencies, and pinned entries in Python `requirements*.txt`, upgraded within the same major version (3)                                                                                                                                                                                                      |
+
+Some repairs do not change install, build or test results, so they are checked without running the project and
+labelled `VERIFIED_STATIC`:
+
+- **CI workflows.** GitHub Actions workflows of npm projects are modernised: `actions/*` v1–v3 become v4, retired
+  runners become `*-latest`, and Node versions below 18 become the verified major. The rewritten workflow must be
+  valid YAML and pass a re-scan. GitHub Actions itself is never run.
+- **`.env.example`.** Environment variables the code reads but the example file does not mention are added to it.
 
 ## Demonstration
 
-### Screenshots
+### `request/request` (real public repository, partial result)
 
-These are screenshots of the application (production build) showing a real run of
-[`request/request`](https://github.com/request/request) at commit `3c0cddc7c8eb60b470e9519da85896ed7ee0081e`.
+This run of [`request/request`](https://github.com/request/request) at commit
+`3c0cddc7c8eb60b470e9519da85896ed7ee0081e` (last commit 2020-02-11) used the default settings: no LLM key,
+patch-only. It is recorded in [`e2e/fixtures/request-request`](e2e/fixtures/request-request), which contains the
+snapshot, events, report and patch.
 
-| Home                                    | Live job                                     | Result                                        |
-| --------------------------------------- | -------------------------------------------- | --------------------------------------------- |
-| ![Home page](docs/screenshots/home.png) | ![Job in progress](docs/screenshots/job.png) | ![Result report](docs/screenshots/result.png) |
+| Step     | What happened                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline | `npm install` on `node:22` fails with `ERESOLVE`: `karma-tap@3.2.1` declares a peer range of `karma@1.x \|\| 2.x`, while the project uses `karma@^3`. Test is blocked.            |
+| Diagnose | The failure is classified as `peer-conflict`, with the npm log lines as evidence.                                                                                                 |
+| Repair   | The strategy adds `.npmrc` with `legacy-peer-deps=true` (config change, invasiveness 1). Install is re-run in the sandbox: "Now passing: install." The fix is kept as `VERIFIED`. |
+| Final    | The clean reinstall passes. `npm test` runs offline and fails: 1444 of 1471 assertions pass.                                                                                      |
+| Report   | Health is `PARTIALLY_REVIVED` and coverage is `failing`. The patch adds one file (`.npmrc`). The lint check moved from blocked to passed.                                         |
 
-### Walkthrough 1: a real public repository (`request/request`)
+The remaining failures are in `tests/test-tunnel.js`, which uses TLS certificates committed to the repository. Those
+certificates have expired (`certificate has expired`). RepoRevive does not regenerate test credentials or edit tests
+to hide failures, so it records a `SUGGESTED` manual follow-up and the job ends partially revived instead of revived.
 
-Recorded on 2026-12-01 with the default settings (no AI key, patch-only):
+In this run the final install took about 4 minutes and the test step about 6 minutes. A first install can approach
+the default `INSTALL_TIMEOUT_SECONDS=600`, so raise it for live demos.
 
-| Stage    | What RepoRevive did                                                                                                                                                                                          |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Exhume   | Cloned commit `3c0cddc` (2020-02-11) inside a container                                                                                                                                                      |
-| Examine  | Detected Node.js / npm with confidence 0.80 (`package.json`, build/test scripts; no lockfile); 122 files inventoried; flagged committed test private keys and an `oauth_token` literal as human-review items |
-| Baseline | `npm install` on `node:22` **failed**: `ERESOLVE`, `karma-tap@3.2.1` wants `karma@1.x \|\| 2.x`, the project uses `karma@^3`                                                                                 |
-| Diagnose | `peer-conflict`, with the npm log lines as evidence                                                                                                                                                          |
-| Repair   | Added `.npmrc` with `legacy-peer-deps=true` (config change, invasiveness 1); re-ran install in the sandbox: "Now passing: install"; kept as **verified (runtime)**                                           |
-| Verify   | Clean reinstall **passed**; `npm test` (offline) **failed**: 1444 of 1471 assertions pass, the rest use the repository's own TLS test certificates, which have expired (`CERT_HAS_EXPIRED`)                  |
-| Report   | Health **Partially Revived**, coverage `failing`; the patch adds one file (`.npmrc`) and applies to the original commit with `git apply`                                                                     |
+### `demo/peer-conflict-app` (controlled fixture, full recovery)
 
-This is an honest partial result: the install problem is fixed and verified, and the test failures are reported as
-a remaining issue with a manual follow-up instead of being hidden. A run takes 10 to 20 minutes, mostly
-`npm install`. In one of three recorded runs the repair verification's first full install exceeded the default
-`INSTALL_TIMEOUT_SECONDS=600`; the fix was still kept on the issue evidence and the final install passed. Set
-`INSTALL_TIMEOUT_SECONDS=900` for live demos.
+[`demo/peer-conflict-app`](demo/peer-conflict-app) is a small 2021-era project that pins `react@17.0.2` next to
+`react-dom@16.14.0`. The `react-dom` package declares a peer dependency on `react@^16.14.0`, so npm 7 and later
+refuse to install it. [`tests/integration/demo-fixture.test.ts`](tests/integration/demo-fixture.test.ts) runs the
+fixture through the real pipeline and the real Docker sandbox, and asserts that:
 
-The other examples on the home page, `expressjs/express` (commit `43fca52`) and `bower/bower` (commit `4e0c3c1`),
-install cleanly and run their test suites, so there is nothing for the dependency strategies to fix. Express fails
-one timing-sensitive test (`test/acceptance/mvc.js`, 2 s timeout; 1289 passing); bower's tests call
-`registry.bower.io`, which the offline test sandbox blocks by design. Both end **Unrecoverable** with only a
-statically verified CI modernisation. They show the repository intelligence and honest reporting, not a repair.
+1. The ecosystem is npm and the runtime is `node:22`.
+2. Baseline install fails with a real `ERESOLVE` from npm, and test is blocked.
+3. The root cause is `peer-conflict`, with evidence that mentions `react`.
+4. The only verified attempt is `npmrc-legacy-peer-deps`, and install passes with it.
+5. Final install, build and test all pass, with health `REVIVED` and coverage `full`.
+6. The downloaded patch adds `.npmrc` (one line) and passes `git apply --check` against a pristine copy.
 
-### Walkthrough 2: the controlled fixture (`demo/peer-conflict-app`)
+To run it, you need Docker, git, and network access so the sandbox can reach the npm registry during install:
 
-[`demo/peer-conflict-app`](demo/peer-conflict-app) is a small React 2021-era project that reproduces the same class of
-failure deterministically. `tests/integration/demo-fixture.test.ts` runs it through the real pipeline and the real
-Docker sandbox and asserts every step:
+```bash
+npx cross-env REPOREVIVE_DOCKER_TESTS=1 vitest run tests/integration/demo-fixture.test.ts
+```
 
-1. Detected `npm`, runtime `node:22`.
-2. Baseline install fails with a real `ERESOLVE` from npm; build and test are blocked.
-3. Root cause `peer-conflict` with log evidence.
-4. Repair `npmrc-legacy-peer-deps` is applied and verified at runtime.
-5. Final install, build and test pass; health `REVIVED`, coverage `full`.
-6. The downloaded patch (one new file, `.npmrc`) passes `git apply --check` and applies to a pristine copy.
-
-Run it with `npm run test:docker` (needs Docker and network for `npm install` inside the sandbox). To show it in
-the web UI, push the folder to a public repository you own and paste that URL.
-
-## Main features
-
-- **Sandboxed execution**: clone, install, build and test run only in containers with no capabilities, a read-only
-  root, a non-root user, resource limits and no network for build and test.
-- **Baseline first**: the untouched code is installed, built and tested before anything changes.
-- **Deterministic repairs before AI**: config, runtime pins and era-matched version pins are tried first. The
-  optional AI strategy runs last and is verified like everything else.
-- **Transactional fixes**: every candidate is applied, verified, then kept or rolled back. The patch is built only
-  from kept changes.
-- **Honest labels**: every change is _verified (runtime)_, _verified (static)_, _reverted_ or _suggested
-  (unverified)_. Coverage (`full`, `build-only`, `install-only`, `failing`, `blocked`) is reported next to health.
-- **Repository intelligence**: inventory, architecture map, findings with file/line evidence, secrets and
-  vulnerability checks, before anything runs.
-- **Live progress** over Server-Sent Events with resumable cursors; cancel at any time.
-- **Artifacts**: `.patch`, `.json` and `.md` downloads.
-- **Optional draft pull request** through a GitHub App, never merged, never on the default branch.
+To show the fixture in the web UI, push the folder to a public repository you own and submit its URL.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[Next.js pages<br/>job page, terminal, report]
+    UI[Next.js pages]
   end
-  subgraph Host["Application host (trusted)"]
-    API[API routes<br/>zod validation, rate limit, ownership]
-    DB[(PostgreSQL<br/>jobs, events, attempts, reports)]
-    W[Worker<br/>SKIP LOCKED queue]
-    E[Engine<br/>pipeline, diagnosis, strategies,<br/>verification, patch, report]
-    I[Repository intelligence<br/>read-only via Workspace guard]
-    P[Publisher<br/>policy, GitHub Git Data API]
+  subgraph Host[Application host, trusted]
+    API[API routes]
+    DB[(PostgreSQL via Prisma)]
+    W[Worker]
+    E[Engine: pipeline, diagnosis, strategies, verification, patch, report]
+    P[Publisher]
   end
-  subgraph Sandbox["Docker sandbox (untrusted code)"]
-    C1[clone]
-    C2[install<br/>network on]
-    C3[build / test<br/>network none]
+  subgraph Sandbox[Docker containers, untrusted code]
+    S[clone, install, build, test]
   end
-  REG[(npm, PyPI, crates.io,<br/>Go proxy, Maven Central,<br/>OSV - read-only)]
+  REG[(Package registries and OSV, read-only GET)]
+  LLM[(OpenAI-compatible API, optional)]
   GH[(GitHub API)]
-  LLM[(Optional LLM API)]
 
-  UI -- REST + SSE --> API
+  UI -- REST and SSE --> API
   API --> DB
-  W --> DB
+  W -- claim jobs, write events --> DB
   W --> E
-  E --> I
-  E -- argv only, allow-listed env --> Sandbox
-  E -- GET --> REG
-  E -. optional .-> LLM
+  E -- argv only --> S
+  E --> REG
+  E -.-> LLM
   W --> P
-  P -- owner's token, draft PR only --> GH
+  P -- owner token, draft PR --> GH
 ```
 
-The engine (`src/engine`) is framework-free TypeScript that depends only on ports (`Sandbox`, `EventSink`,
-`PackageRegistry`, `LlmClient`, `GitHubApi`). Next.js, Prisma and Docker live at the edges, so the whole pipeline is
-tested against a scripted `FakeSandbox` without containers or network.
+- **Frontend.** The Next.js 15 App Router serves React 19 pages: the home page, the job page and a not-found page.
+  The UI subscribes to job events over SSE.
+- **API.** Route handlers in `src/app/api` create and cancel jobs, stream events, serve downloads, and handle GitHub
+  OAuth and publication actions. Request bodies are validated with zod.
+- **Database.** PostgreSQL is accessed through Prisma. The main models are:
+  - `Resurrection`: one job.
+  - `RepairAttempt`: one fix attempt.
+  - `JobEvent`: the ordered event log, with a monotonic `seq` per job.
+  - `RepositoryIntel` and `Finding`: analysis results.
+  - `User`, `GithubConnection`, `GithubInstallation`, `RepositoryPermission` and `Publication`: GitHub sign-in and
+    publishing.
+
+  Schema changes go through `prisma/migrations`.
+
+- **Job queue.** Jobs are rows in the database.
+  - Workers claim them with `FOR UPDATE SKIP LOCKED` and refresh a heartbeat every 30 seconds.
+  - A job whose heartbeat is more than 3 minutes old is restarted once from a fresh clone, then marked failed.
+  - On shutdown, a worker waits `WORKER_SHUTDOWN_GRACE_SECONDS` for running jobs, then hands them back to the queue.
+- **Event streaming.** `GET /api/resurrections/:id/events` polls `JobEvent` rows after a cursor, taken from
+  `Last-Event-ID` or `?after=`. Reconnecting therefore neither loses nor duplicates events.
+- **Engine.** `src/engine` is framework-free TypeScript.
+  - The pipeline depends only on ports: `Sandbox`, `EventSink`, `PackageRegistry`, `UpstreamResolver`,
+    `VulnerabilityDatabase`, `LlmClient` and `GitHubApi`.
+  - Each ecosystem implements one `Ecosystem` interface under `src/engine/ecosystems/<id>/`.
+  - Status changes go through the state machine in `src/engine/core/state.ts`.
+- **Sandbox.** `src/sandbox/docker-sandbox.ts` calls the Docker CLI with `spawn` and argv arrays. It never builds a
+  shell string.
+- **LLM integration.** `src/engine/llm` holds an OpenAI-compatible client, a budget wrapper, the context builder, and
+  path and integrity guards.
+- **GitHub integration.** `src/server/github` holds OAuth, sessions and token encryption. `src/engine/publish` holds
+  the publish policy, the state machine and the publisher, which uses the Git Data API.
 
 ```
-src/app          Next.js pages and API routes (REST, SSE, downloads)
-src/components   UI (graveyard scene, ECG monitor, terminal, report)
-src/engine       core/ (state machine, workspace, patch, verification, images, coverage), intel/, ecosystems/,
-                 publish/, ci/, llm/, pipeline.ts, report.ts
-src/sandbox      DockerSandbox
-src/server       config, Prisma, job queue, event sink, GitHub OAuth/crypto/sessions, publications, downloads
-src/worker       worker process
+src/app          Next.js pages and API routes
+src/components   React UI
+src/engine       pipeline, core/, ecosystems/, intel/, llm/, publish/, ci/, report
+src/sandbox      Docker sandbox
+src/server       config, Prisma, job queue, event sink, GitHub auth, publications, downloads
+src/worker       worker process entry point
+prisma/          schema and migrations
+tests/           Vitest unit, property, pipeline and integration tests
+e2e/             Playwright tests and the recorded request/request fixture
 demo/            controlled demonstration fixture
-e2e/             Playwright browser tests and recorded fixtures
-.kiro/           specs, steering and hooks used to build the project
 ```
 
-## Recovery workflow
+## Getting started
 
-| Stage    | What happens                                                                                            | Observable outcome                     |
-| -------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Exhume   | `git clone --depth 1` inside a container                                                                | commit SHA and date                    |
-| Examine  | inventory, architecture map, findings (secrets, security, OSV); ecosystem detection with confidence     | intelligence panel, detected project   |
-| Baseline | install → build → test on the untouched code                                                            | baseline results, heartbeat            |
-| Diagnose | logs classified into issues with stable fingerprints and evidence; repair plan                          | cause of death, plan                   |
-| Repair   | one fix at a time, least invasive first; verify; keep or roll back                                      | attempts with reason for each decision |
-| Verify   | static CI modernisation, then a clean reinstall and final run (plus type check, lint, vet when defined) | before/after table, coverage           |
-| Report   | report (JSON and Markdown) and a patch of accepted fixes only                                           | downloads, diff preview                |
+### Prerequisites
 
-**Acceptance rule** (`src/engine/core/verification.ts`): a fix is kept only if no previously passing step regresses
-**and** either a failing step now passes, or the targeted issue disappears without the failure moving to an earlier
-step. Rejected fixes are rolled back byte for byte. Health is `REVIVED` only when the final clean verification passes
-every required step.
+| Requirement           | Needed for                                                               |
+| --------------------- | ------------------------------------------------------------------------ |
+| Node.js 20.9 or later | Web app and worker (CI uses Node 22)                                     |
+| PostgreSQL 14+        | Jobs and events. `docker-compose.yml` provides PostgreSQL 16.            |
+| Docker                | Running jobs. The worker needs a Docker daemon it can reach.             |
+| git                   | Only for tests that run `git apply`. The app never runs git on the host. |
 
-### Why deterministic repairs come before AI
-
-A deterministic strategy (an `.npmrc` setting, a runtime pin, a version that was current when the repository was
-last committed) is small, explainable and repeatable: the same input produces the same patch. It touches config, not
-code. AI edits can change behaviour in ways tests may not catch, cost money, and differ between runs. So the AI
-strategy runs only after every deterministic one has been tried, only when `LLM_API_KEY` is set, and its proposals
-go through the same sandbox verification. Edits that remove tests, add skips, add `|| true`, or touch lockfiles,
-workflows or credentials are rejected before they run.
-
-## Supported ecosystems
-
-| Ecosystem | Detected from                                                                              | Package managers                    | Install / build / test in the sandbox                                            | Image                                    |
-| --------- | ------------------------------------------------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------- |
-| Node.js   | `package.json`                                                                             | npm, pnpm, Yarn (Classic and Berry) | `npm ci` or the manager's frozen install; `run build`; `run test`                | `node:<major>`                           |
-| Python    | `pyproject.toml`, `requirements*.txt`, `setup.py/cfg`, `Pipfile`, `poetry.lock`, `uv.lock` | pip, Poetry, uv, Pipenv             | venv + install; `compileall` (byte-compile check); `pytest` or `unittest`        | `python:3.<minor>-slim`                  |
-| Rust      | `Cargo.toml`, `Cargo.lock`, `rust-toolchain[.toml]`                                        | Cargo (workspaces)                  | `cargo fetch`; `cargo check --workspace --all-targets`; `cargo test --workspace` | `rust:1.<minor>-slim`                    |
-| Go        | `go.mod`, `go.sum`, `go.work`                                                              | Go modules                          | `go mod download`; `go build ./...`; `go test ./...`                             | `golang:1.<minor>`                       |
-| Java      | `pom.xml`                                                                                  | Maven                               | `dependency:go-offline`; `test-compile`; `test`                                  | `maven:3.9-eclipse-temurin-<8,11,17,21>` |
-| Static    | `index.html` (or any root `*.html`) with no manifest                                       | none                                | nothing is run; local references in HTML/CSS are checked                         | none                                     |
-
-Gradle, .NET and Bun projects are detected and analysed by the intelligence stage but not executed; the report lists
-them under "detected but not executed". Detection is scored (confidence 0..1, shown on the job page and in the
-report); if two ecosystems score close together the job reports the ambiguity and uses the higher-ranked one.
-
-**Multi-project repositories** (for example MERN `client/` and `server/`) are verified project by project, each in
-its own sandbox runs with its own runtime and repair budget (`MAX_SUBPROJECTS`, default 4). One patch covers all of
-them. npm/Yarn/pnpm, Cargo and Go workspaces count as one project.
-
-### Deterministic strategies
-
-| Ecosystem | Strategies (tried in order of invasiveness)                                                                                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js   | `.npmrc` `legacy-peer-deps`, `git://` → `git+https://`, era-matched Node pin (`.nvmrc`), lockfile regeneration, era-matched version pins, missing dependencies, `@types` pins, `node-sass` → `sass`, broken upstream downloads pinned to an existing commit, CI modernisation (static) |
-| Python    | unavailable versions re-pinned (PyPI), resolver conflicts relaxed, lockfile regeneration (Poetry/uv/Pipenv), `.python-version` pin, missing dependencies, pytest `pythonpath`, `collections` ABC rewrite                                                                               |
-| Rust      | missing/yanked crates re-pinned (crates.io), toolchain pin, `Cargo.lock` regeneration, nonexistent features removed, missing crates added                                                                                                                                              |
-| Go        | `go mod tidy`, unavailable module versions re-pinned (Go proxy), `.go-version` pin. Checksum mismatches are never auto-fixed                                                                                                                                                           |
-| Java      | `http://` repositories upgraded to https, unavailable artifact versions re-pinned (Maven Central), `.java-version` pin                                                                                                                                                                 |
-| Security  | vulnerable direct npm dependencies and pinned Python requirements upgraded within the same major version (OSV advisories)                                                                                                                                                              |
-| All       | optional AI source repair, reviewed by a separate AI call, verified in the sandbox                                                                                                                                                                                                     |
-
-"Era-matched" means the newest version published before the repository's last commit, so fixes match the code's age
-instead of jumping to `latest`. Nothing here is guaranteed to fix a given repository.
-
-## Repository intelligence
-
-Before anything runs, RepoRevive analyses the repository on the host, read-only, through the same `Workspace` guard
-that refuses symlinks and `..`. Repository code is never executed outside the sandbox.
-
-- **Inventory**: every file classified (source, test, manifest, lockfile, CI, Dockerfile, env, docs, generated,
-  binary); `.gitignore` respected; package managers, monorepo tools and frameworks detected with the proving file.
-- **Architecture map**: imports for JS/TS (TypeScript scanner), Python, Go, Rust and Java/Kotlin resolved to files
-  (tsconfig `paths`, `package.json` `main`, Python packages, Go module paths, Rust module tree): modules, cycles, entry
-  points, most-imported files, HTTP routes and data models.
-- **Findings** with severity, confidence, file and line, redacted evidence, root cause and whether an automatic
-  repair is safe: broken relative imports, secrets (token formats, private keys, high-entropy assignments, committed
-  `.env`), risky patterns (shell or SQL built from strings, `eval`, unsafe deserialisation, disabled TLS checks),
-  vulnerable dependencies from exact lockfile versions via [OSV](https://osv.dev), unpinned or end-of-life Docker base
-  images, undocumented env variables, and a few narrow bug patterns.
-- **Coverage and limitations** are reported, never assumed: files seen and analysed, what was skipped and why, and
-  whether the vulnerability check ran (`checked`, `failed`, `disabled`, `no-lockfile-versions`).
-- **Repair plan** orders issues and findings and marks each `automatic`, `AI-assisted`, `human review` or
-  `informational`. Security, secrets and authentication code are always human review and never auto-edited.
-
-Static rules are pattern based, not data-flow analysis. No finding is not proof of safety.
-
-## Security architecture
-
-**Threat model.** The cloned repository is hostile. Its install scripts, build and tests may try to read host
-secrets, reach the network, escape the container, plant symlinks for the host to follow, or rewrite files so a
-broken project looks fixed.
-
-| Boundary         | Enforcement                                                                                                                                                                                  | Tested by                                                                       |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Container        | `--cap-drop ALL`, `no-new-privileges`, `--read-only` root, tmpfs `/tmp`, non-root `--user`, `--memory`/`--cpus`/`--pids-limit`, `--ipc none`, no Docker socket, image allow-list             | `tests/unit/sandbox-args.test.ts`, `tests/integration/sandbox-security.test.ts` |
-| Network          | network only for clone and install; build and test run with `--network none` (`SANDBOX_NETWORK_FOR_BUILD` opts in)                                                                           | both of the above, `tests/integration/docker.test.ts`                           |
-| Secrets          | sandbox env is an allow-list; names like `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*`, `GITHUB_*`, `DATABASE_URL` are refused; secrets in logs, reports, AI context and PRs are redacted | `tests/pipeline/sandbox-boundary.test.ts`, `tests/unit/intel-security.test.ts`  |
-| Host file access | all host reads/writes go through `Workspace`: no absolute paths, no `..`, no symlinks anywhere on the path, size caps; the host never runs `git` on a clone                                  | `tests/property/workspace.test.ts`, `sandbox-security.test.ts`                  |
-| Tampering        | manifests are restored after every sandbox command; the patch is built only from engine-tracked edits, so files changed by scripts never reach it                                            | `tests/pipeline/sandbox-boundary.test.ts`                                       |
-| Lifetime         | every command has a timeout that kills the container; cancel kills running containers within seconds; containers are labelled `reporevive.job=<id>` and reaped                               | `sandbox-security.test.ts`                                                      |
-| API              | strict `https://github.com/<owner>/<repo>` parser, zod bodies, per-IP rate limit, owned jobs return 404 to others, Origin check on mutations                                                 | `tests/unit/github.test.ts`, `tests/unit/authorization.test.ts`, `e2e/`         |
-| Publishing       | see below                                                                                                                                                                                    | `tests/unit/publisher.test.ts`, `github-rest.test.ts`, `github-auth.test.ts`    |
-
-The worker needs Docker access, which is root-equivalent on Linux. Run it on a dedicated host or VM.
-
-## GitHub draft pull requests
-
-Patch only is the default and needs no GitHub configuration. Publishing is chosen per job by the signed-in owner:
-
-| Mode            | Behaviour                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Patch only      | Download the patch and report. Nothing touches GitHub.                                            |
-| Review, then PR | After verification the diff is shown; a draft PR is created only after you click _Approve_.       |
-| Automatic PR    | You opt in when starting the job; a draft PR is opened when the result passes the publish policy. |
-
-A privileged step in the worker (never the sandbox) uses the owner's encrypted GitHub App user token (AES-256-GCM,
-bound to the user id) and the Git Data API. It checks that the base branch still points at the verified commit
-(otherwise it stops with a _drift_ message), creates `reporevive/fix-<job>`, commits exactly the accepted file
-changes and opens a **draft** PR. One publication row per job, a deterministic branch name and remote reconciliation
-mean a retry or worker restart reuses the existing branch and PR instead of creating a duplicate. Policy requires a
-verified `REVIVED` result (partial results need a separate opt-in), at least one publishable file, and the job owner.
-Workflow files, binaries, symlinks and submodule changes are not published. There is no code path that merges,
-approves, force-pushes or writes to the default branch.
-
-## Installation
-
-Requirements:
-
-| Needed for                     | Requirement                                                |
-| ------------------------------ | ---------------------------------------------------------- |
-| Web UI and API                 | Node.js 20.9+ and PostgreSQL 14+                           |
-| Running resurrections          | the worker, plus a running Docker daemon reachable by it   |
-| AI source repair (optional)    | `LLM_API_KEY` for an OpenAI-compatible API                 |
-| Draft pull requests (optional) | a GitHub App and the five `GITHUB_APP_*`/session variables |
+### Install and run
 
 ```bash
-npm ci
-cp .env.example .env            # DATABASE_URL points at the compose database on 127.0.0.1:55432
-docker compose up -d db         # or use any PostgreSQL and adjust DATABASE_URL
+npm ci                          # also runs prisma generate
+cp .env.example .env            # PowerShell: Copy-Item .env.example .env
+docker compose up -d db         # PostgreSQL on 127.0.0.1:55432, user/password/db "reporevive"
 npm run db:deploy               # apply migrations
-npm run build && npm start      # web UI on http://localhost:3000   (or: npm run dev)
-npm run worker                  # second terminal: the sandbox worker (needs Docker)
 ```
 
-The first resurrection of each ecosystem pulls its runtime image, which takes a few minutes once. Without a running
-worker, jobs stay queued and the job page says so.
+The default `DATABASE_URL` in `.env.example` matches the compose service. These credentials are local-development
+placeholders only. Next, start the web app and the worker in separate terminals:
 
-**GitHub App (optional).** Create one under Settings → Developer settings → GitHub Apps:
+```bash
+# Terminal 1: web UI and API on http://localhost:3000
+npm run build
+npm start          # or: npm run dev
 
-1. Callback URL `<APP_BASE_URL>/api/github/callback`; enable _Request user authorization (OAuth) during installation_
-   and keep _Expire user authorization tokens_ on. Webhooks can stay off.
-2. Repository permissions: _Contents: Read and write_, _Pull requests: Read and write_, _Metadata: Read-only_. For the
-   fork path also _Administration: write_. Do **not** grant _Workflows_.
-3. Generate a client secret, set the variables below, restart web and worker, and install the app on the
-   repositories you want to publish to.
+# Terminal 2: the worker that runs jobs in Docker (reads .env)
+npm run worker
+```
 
-**OAuth App mode (fully automatic PRs to third-party repos).** A GitHub App token only works where the app is installed, so it cannot fork or open a PR on someone else's repository. To publish automatically to any public repo, create an OAuth App instead (Settings, Developer settings, OAuth Apps) with callback URL `<APP_BASE_URL>/api/github/callback`. Put its client id and secret in `GITHUB_APP_CLIENT_ID` / `GITHUB_APP_CLIENT_SECRET` and set `GITHUB_OAUTH_SCOPE=public_repo`. Sign out and back in so the new scope is granted. PRs are still drafts from a new branch.
+If PowerShell refuses to run `npm` because of the execution policy, use `npm.cmd` (for example `npm.cmd run worker`)
+or run the commands from `cmd`.
 
-## Environment configuration
+The first job for each ecosystem pulls its runtime image, which takes a few minutes. Jobs stay queued until a worker
+is running, and the job page says so.
 
-All configuration is validated in `src/server/config.ts`; `.env.example` lists every variable with its default.
+The worker controls Docker, which is root-equivalent on Linux. Run it on a dedicated machine or VM if you accept
+repositories from other people.
 
-| Variable                                                                                                                        | Purpose                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `DATABASE_URL`                                                                                                                  | PostgreSQL connection (required)                                      |
-| `REPOREVIVE_DATA_DIR`                                                                                                           | per-job workspaces; must be bind-mountable by Docker                  |
-| `WORKER_CONCURRENCY`, `JOB_TIMEOUT_MINUTES`                                                                                     | worker parallelism and wall-clock budget per job                      |
-| `MAX_REPAIR_ATTEMPTS`, `MAX_SUBPROJECTS`                                                                                        | repair and project budgets                                            |
-| `SANDBOX_MEMORY`, `SANDBOX_CPUS`, `SANDBOX_PIDS_LIMIT`                                                                          | container limits                                                      |
-| `CLONE/INSTALL/BUILD/TEST_TIMEOUT_SECONDS`                                                                                      | per-command timeouts                                                  |
-| `SANDBOX_NETWORK_FOR_BUILD`                                                                                                     | give build/test network (default `false`)                             |
-| `MAX_REPO_SIZE_MB`, `RATE_LIMIT_PER_MINUTE`                                                                                     | input limits                                                          |
-| `GITHUB_TOKEN`                                                                                                                  | optional, raises GitHub API rate limits for read-only lookups         |
-| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_MAX_*`                                                                         | optional AI strategy and its budgets                                  |
-| `MAX_FILES_MODIFIED`, `MAX_PATCH_KB`                                                                                            | change budgets                                                        |
-| `ANALYSIS_*`, `VULN_DB`                                                                                                         | intelligence limits; `VULN_DB=off` disables OSV lookups               |
-| `RUNTIME_VERIFICATION`, `RUNTIME_STARTUP_SECONDS`                                                                               | optional offline HTTP probe of Node apps with a `start` script        |
-| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_OAUTH_SCOPE`, `APP_BASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY` | GitHub App publishing; all or none (a partial set is a startup error) |
+### Optional: GitHub draft pull requests
 
-Secrets come from the environment only. They are never logged, never sent to sandboxes and never shown in reports.
+Patch-only is the default and needs no GitHub configuration. To enable publishing, set all of `GITHUB_APP_CLIENT_ID`,
+`GITHUB_APP_CLIENT_SECRET`, `APP_BASE_URL`, `SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY`, then restart the web app and
+the worker. Setting only some of these is a startup error.
+
+**GitHub App mode** (default):
+
+1. Create a GitHub App under Settings → Developer settings → GitHub Apps.
+2. Set the callback URL to `<APP_BASE_URL>/api/github/callback`.
+3. Enable _Request user authorization (OAuth) during installation_, and keep _Expire user authorization tokens_ on.
+   Webhooks can stay off.
+4. Grant these repository permissions:
+   - _Contents_: read and write
+   - _Pull requests_: read and write
+   - _Metadata_: read-only
+   - _Administration_: write, only if you want the fork path
+
+   Do not grant _Workflows_.
+
+5. Install the app on the repositories you want to publish to, and set `GITHUB_APP_SLUG` so the UI can link to the
+   installation page.
+
+**OAuth App mode.** A GitHub App token only works where the app is installed. To fork and open draft PRs on
+third-party public repositories, create an OAuth App with the same callback URL instead. Put its client id and secret
+in the `GITHUB_APP_CLIENT_*` variables and set `GITHUB_OAUTH_SCOPE=public_repo`.
+
+Generate the two secrets with:
+
+```bash
+openssl rand -hex 32      # SESSION_SECRET
+openssl rand -base64 32   # TOKEN_ENCRYPTION_KEY
+```
+
+## Environment variables
+
+All variables are validated in [`src/server/config.ts`](src/server/config.ts).
+[`.env.example`](.env.example) lists each one with its default. Next.js and `npm run worker` both read `.env`.
+
+### Core
+
+| Variable                | Required | Default   | Purpose                                                                         |
+| ----------------------- | -------- | --------- | ------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | yes      | none      | PostgreSQL connection string.                                                   |
+| `REPOREVIVE_DATA_DIR`   | no       | `./.data` | Per-job workspaces and caches. The path must be one Docker can bind-mount.      |
+| `RATE_LIMIT_PER_MINUTE` | no       | `5`       | New jobs per client IP per minute.                                              |
+| `MAX_REPO_SIZE_MB`      | no       | `300`     | Largest repository accepted, according to GitHub API metadata.                  |
+| `GITHUB_TOKEN`          | no       | none      | Raises GitHub API rate limits for read-only lookups. Never passed to sandboxes. |
+
+### Worker and sandbox
+
+| Variable                                                                                            | Default                    | Purpose                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKER_CONCURRENCY`                                                                                | `2`                        | Jobs each worker runs in parallel.                                                                                                            |
+| `JOB_TIMEOUT_MINUTES`                                                                               | `45`                       | Time budget per job. Once spent, the repair loop stops and remaining projects are skipped.                                                    |
+| `WORKER_SHUTDOWN_GRACE_SECONDS`                                                                     | `60`                       | How long a stopping worker waits before handing jobs back.                                                                                    |
+| `MAX_REPAIR_ATTEMPTS`                                                                               | `12`                       | Repair attempts per project.                                                                                                                  |
+| `MAX_SUBPROJECTS`                                                                                   | `4`                        | Most projects verified per repository.                                                                                                        |
+| `SANDBOX_MEMORY`, `SANDBOX_CPUS`, `SANDBOX_PIDS_LIMIT`                                              | `2g`, `2`, `512`           | Container limits.                                                                                                                             |
+| `CLONE_TIMEOUT_SECONDS`, `INSTALL_TIMEOUT_SECONDS`, `BUILD_TIMEOUT_SECONDS`, `TEST_TIMEOUT_SECONDS` | `180`, `600`, `600`, `600` | Per-command timeouts. The container is killed when a timeout is reached.                                                                      |
+| `SANDBOX_NETWORK_FOR_BUILD`                                                                         | `false`                    | Gives build and test network access.                                                                                                          |
+| `MAX_FILES_MODIFIED`, `MAX_PATCH_KB`                                                                | `50`, `1024`               | Per-job change budgets.                                                                                                                       |
+| `RUNTIME_VERIFICATION`, `RUNTIME_STARTUP_SECONDS`                                                   | `false`, `60`              | Optional probe that starts a Node.js app's `start` script offline and sends GET requests to discovered routes. It does not affect acceptance. |
+
+### Repository analysis
+
+| Variable                                                                                          | Default                      | Purpose                                                            |
+| ------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
+| `ANALYSIS_MAX_FILES`, `ANALYSIS_MAX_FILE_KB`, `ANALYSIS_MAX_TOTAL_MB`, `ANALYSIS_TIMEOUT_SECONDS` | `20000`, `512`, `128`, `120` | Limits for host-side, read-only analysis.                          |
+| `VULN_DB`                                                                                         | `osv`                        | `osv` queries `api.osv.dev`; `off` disables vulnerability lookups. |
+
+### LLM (optional)
+
+| Variable                             | Default                     | Purpose                                                                         |
+| ------------------------------------ | --------------------------- | ------------------------------------------------------------------------------- |
+| `LLM_API_KEY`                        | none                        | Enables the LLM repair strategy. Without it, only deterministic strategies run. |
+| `LLM_BASE_URL`                       | `https://api.openai.com/v1` | Any OpenAI-compatible chat completions endpoint.                                |
+| `LLM_MODEL`                          | `gpt-4o-mini`               | Model used for both the proposal and the review.                                |
+| `LLM_MAX_ATTEMPTS_PER_ISSUE`         | `3`                         | Most LLM proposals per issue.                                                   |
+| `LLM_MAX_REQUESTS`, `LLM_MAX_TOKENS` | `30`, `400000`              | Per-job request and token budgets.                                              |
+
+### GitHub publishing (optional)
+
+The variables below must be set together, except `GITHUB_APP_SLUG` and `GITHUB_OAUTH_SCOPE`. Leave them all empty to
+stay in patch-only mode.
+
+| Variable                   | Purpose                                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GITHUB_APP_CLIENT_ID`     | GitHub App (or OAuth App) client id.                                                                                                    |
+| `GITHUB_APP_CLIENT_SECRET` | Matching client secret.                                                                                                                 |
+| `GITHUB_APP_SLUG`          | Optional. App slug, used for the installation link.                                                                                     |
+| `GITHUB_OAUTH_SCOPE`       | Optional. Set to `public_repo` for OAuth App mode; leave empty for GitHub App mode.                                                     |
+| `APP_BASE_URL`             | Public origin of the app. The OAuth callback is `<APP_BASE_URL>/api/github/callback`, and mutating requests must come from this origin. |
+| `SESSION_SECRET`           | At least 32 characters. Signs session and OAuth state cookies.                                                                          |
+| `TOKEN_ENCRYPTION_KEY`     | Base64 of exactly 32 bytes. Encrypts stored GitHub tokens.                                                                              |
 
 ## Testing
 
-| Command                                                                    | What it covers                                                                                                    | Needs                                        |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `npm test`                                                                 | unit, fast-check property tests, `FakeSandbox` pipeline tests, artifact tests with real `git apply`               | Node, git                                    |
-| `REPOREVIVE_DB_TESTS=1 npx vitest run tests/integration/db.test.ts`        | job queue (`SKIP LOCKED`), recovery, ordered events, persisted reports                                            | PostgreSQL                                   |
-| `npm run test:docker`                                                      | real containers: restrictions, network isolation, hostile scripts, cleanup, every runtime image, the demo fixture | Docker, network                              |
-| `npm run build && npm run test:e2e`                                        | Playwright browser tests (desktop and mobile)                                                                     | Chromium (`npx playwright install chromium`) |
-| `REPOREVIVE_GITHUB_LIVE_TESTS=1 ... tests/integration/github-live.test.ts` | creates a real draft PR in a repository you own                                                                   | GitHub App token                             |
+| Command                | What it runs                                                                                                                                                 | Needs                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `npm run format:check` | Prettier                                                                                                                                                     | Node                              |
+| `npm run typecheck`    | `tsc --noEmit`                                                                                                                                               | Node                              |
+| `npm run lint`         | ESLint                                                                                                                                                       | Node                              |
+| `npm test`             | Unit, fast-check property and scripted-sandbox pipeline tests, plus patch tests that run `git apply`                                                         | Node, git                         |
+| `npm run test:docker`  | Every file in `tests/integration` with Docker enabled: sandbox restrictions, network isolation, hostile scripts, runtime image smoke tests, the demo fixture | Docker, network                   |
+| `npm run test:e2e`     | Playwright against a production build, on desktop and mobile Chromium                                                                                        | `npx playwright install chromium` |
+| `npm run build`        | Production build                                                                                                                                             | Node                              |
 
-What each layer proves:
+Two suites need extra setup.
 
-- **Pipeline and property tests** use a scripted `FakeSandbox` world. They prove the engine's decisions (diagnosis,
-  acceptance, rollback, patch, report) on realistic logs, not that a real repository builds.
-- **Docker tests** run real npm and real containers. They prove the sandbox restrictions and that the demo fixture
-  is genuinely repaired.
-- **Browser tests** replay a recorded real run (`e2e/fixtures/request-request`, see its `SOURCE.md`) through mocked
-  API routes. They prove the pages show real engine output correctly; they do not exercise the engine. One test calls
-  the real server's URL validation without mocks.
+**Database tests** run against a real PostgreSQL with migrations applied:
 
-Lint and formatting: `npm run typecheck`, `npm run lint`, `npm run format:check`. CI runs all of the above except
-the Docker suite (push to `main` only) and the live GitHub test. The browser suite builds into `.next-e2e`
-(`NEXT_DIST_DIR`) so it never clashes with a running `next dev`; `scripts/record-e2e-fixture.mjs` re-records its
-fixture from any finished job, and `scripts/capture-screenshots.mjs` regenerates the README screenshots.
+```bash
+npx cross-env REPOREVIVE_DB_TESTS=1 DATABASE_URL="postgresql://reporevive:reporevive@127.0.0.1:55432/reporevive?schema=public" vitest run tests/integration/db.test.ts
+```
 
-## Limitations and roadmap
+**The live GitHub test** creates one real branch and one draft PR in a repository you own. Close the PR and delete the
+branch by hand afterwards.
 
-- Public GitHub repositories only; private repositories fail fast with a clear message.
-- Tests that need network, databases or other services fail in the sandbox by design (no service containers).
-- Projects that need system libraries (OpenSSL headers, libpq) cannot be fixed: images are not customised.
-- Python, Rust, Go and Maven repairs are covered by scripted-sandbox tests and real-image smoke tests, not by
-  end-to-end repairs of real public repositories.
-- Maven offline test runs can fail when Surefire providers were not pre-fetched. Gradle, .NET and Bun are analysed
-  but not executed.
-- Static rules are pattern based; automatic security fixes are limited to same-major upgrades of direct npm
-  dependencies and pinned `requirements*.txt` entries.
-- CI fixes are verified statically; GitHub Actions is not executed.
-- The AI developer and reviewer are only as good as the configured model; neither counts as verification.
-- Fork publication depends on the GitHub App's permissions and installation; confirm it with the live test.
-- The runtime probe covers Node.js apps only and sends unauthenticated GET requests.
+```bash
+npx cross-env REPOREVIVE_GITHUB_LIVE_TESTS=1 GITHUB_TEST_TOKEN=<token> GITHUB_TEST_REPO=<owner>/<repo> vitest run tests/integration/github-live.test.ts
+```
 
-Roadmap: a Gradle adapter, service containers for integration tests, per-workspace reporting for JS and Rust
-workspaces, and runtime probes for Python, Go and Java apps.
+Each layer proves something different:
 
-### Troubleshooting
+- **Unit, property and pipeline tests** run the real engine against `FakeSandbox`, a scripted model of install,
+  build and test outcomes. They check diagnosis, acceptance, rollback, patch and report decisions on realistic logs.
+  They do not show that any real repository builds. Python, Rust, Go, Maven and static-site repairs, and the LLM
+  strategy, are covered only at this level.
+- **Docker tests** start real containers. They check the sandbox restrictions, and `demo-fixture.test.ts` shows a
+  real npm repair end to end. The other runtime images get a smoke test (the toolchain runs inside the sandbox) and
+  no repair.
+- **Playwright tests** check the UI only. They replay the recorded `request/request` run through mocked
+  `/api/resurrections/*` routes, so they need no database, worker or Docker. One test sends invalid input to the real
+  API without mocks.
 
-- _Jobs stay queued_: start `npm run worker` and make sure Docker is running.
-- _`column ... does not exist`_: migrations were not applied; run `npm run db:deploy`.
-- `EPERM ... query_engine-windows.dll.node` during `prisma generate`: stop the web server and worker, then retry.
-- _Vulnerability check: failed_: `api.osv.dev` was unreachable; dependencies were **not** checked. `VULN_DB=off` skips it.
-- _GitHub integration is not configured_: set all GitHub App variables and restart.
-- _Base branch moved_: the repository changed during the run; start a new resurrection.
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs four jobs:
+
+- format, type check, lint, `npm test` and the production build
+- migrations, a schema drift check and the database tests on PostgreSQL 16
+- the Playwright suite
+- the Docker suite, on pushes to `main` only
+
+The live GitHub test is never run in CI.
+
+## Security
+
+RepoRevive assumes the cloned repository is hostile. Its install scripts, build and tests may try to read host
+secrets, reach the network, exhaust resources, escape the container, plant symlinks for the host to follow, or rewrite
+files so that a broken project looks fixed.
+
+| Boundary         | What the code enforces                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Container        | `--cap-drop ALL`, `--security-opt no-new-privileges`, `--read-only`, `--tmpfs /tmp`, a non-root `--user`, `--memory`/`--memory-swap`, `--cpus`, `--pids-limit` and `--ipc none`. The only mounts are the job workspace and a per-job cache, and the Docker socket is never mounted. Images must match the allow-list.                                                                |
+| Network          | Clone, dependency install and lockfile regeneration get network access. Build, test, checks and the runtime probe run with `--network none`, unless `SANDBOX_NETWORK_FOR_BUILD=true`.                                                                                                                                                                                                |
+| Host process     | Docker is called through `spawn` with argv arrays. The host never runs `git` or any repository code. Cloning happens in a container, and patches are generated in TypeScript.                                                                                                                                                                                                        |
+| Filesystem       | All host access to the clone goes through `Workspace`. It rejects absolute paths, `..`, backslashes, NUL bytes and symlinks anywhere on the path, and caps reads at 8 MiB.                                                                                                                                                                                                           |
+| Tampering        | After each verification command, manifests and engine-edited files are rewritten to the content the engine expects. The patch is built only from engine-tracked edits, so files that scripts change never reach it.                                                                                                                                                                  |
+| Credentials      | The sandbox receives only environment variables the engine builds. Names matching `DATABASE_URL`, `LLM_API_KEY`, `GITHUB_*`, `DOCKER_*`, `AWS_*`, `REPOREVIVE_*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*` or `*PRIVATE_KEY*` are refused.                                                                                                                                   |
+| Redaction        | Token formats, private keys, credentials in database URLs and high-entropy secret assignments are redacted from job events, verification logs, finding evidence, LLM context and PR bodies.                                                                                                                                                                                          |
+| Patch validation | Patch paths that git would quote, `.`/`..` segments and binary content are refused. LLM edits pass the path, integrity and size guards described above, and are then verified like any other fix.                                                                                                                                                                                    |
+| Lifetime         | Each sandbox command has a timeout that runs `docker kill`. Cancelling kills the job's running containers, which are labelled `reporevive.job=<id>`. The job workspace is removed after every outcome, including failure and cancellation.                                                                                                                                           |
+| API              | GitHub URLs are parsed and canonicalised to `https://github.com/<owner>/<repo>`, rejecting other hosts, credentials and ports. Private or missing repositories are rejected by an API pre-check. Bodies are validated with zod, and job creation is rate-limited. Responses carry `nosniff`, `X-Frame-Options: DENY`, a referrer policy and a permissions policy.                    |
+| Job ownership    | Jobs started while signed in belong to that user, and other users get 404 on every job route. Publication routes, cancelling an owned job and GitHub disconnect require the `Origin` header to match `APP_BASE_URL`.                                                                                                                                                                 |
+| GitHub           | Tokens are encrypted with AES-256-GCM, with the user id as associated data, and are decrypted only inside the publish call. OAuth state is random, HMAC-signed, compared in constant time and single-use. The publisher only creates trees, commits, a new branch, a fork and a draft PR. There is no code path that merges, approves, force-pushes or writes to the default branch. |
+
+### Publishing rules
+
+`evaluatePublishPolicy` (`src/engine/publish/policy.ts`) runs when a job finishes. A publication is allowed only if
+all of these hold:
+
+- The job owner chose a PR mode.
+- The health is `REVIVED`, or `PARTIALLY_REVIVED` with the _publish partial repair_ option.
+- Install passed in the final verification.
+- There is at least one publishable file.
+- The verified base commit is known.
+
+The publisher also enforces these rules:
+
+- **Drift check.** The base branch must still point at the verified commit. Otherwise publishing stops with a drift
+  error.
+- **Branch.** Changes are committed to `reporevive/fix-<job id prefix>`.
+- **Excluded files.** Workflow files are left out of the PR. Binaries, symlinks, submodules, oversized files and
+  `.git` or `node_modules` paths block the publication.
+- **Idempotency.** One publication row per job and a marker in the commit message let retries reuse the existing
+  branch and PR.
+
+### Known gaps
+
+- **Anonymous jobs are public.** Jobs started without signing in have no owner. Anyone can view them, they appear in
+  the recent-jobs list, and anyone can cancel them.
+- **Rate limit.** The rate limit is in memory, applies per process and only to job creation. It keys on the first
+  `X-Forwarded-For` value, so it needs a trusted reverse proxy in front of it.
+- **Publish policy on retry.** The policy is evaluated when the publication is created. Retrying a `BLOCKED`
+  publication re-queues it without evaluating the policy again.
+- **Redaction coverage.** Attempt rationales and diffs are stored as generated. Publication events and worker crash
+  messages are not passed through the redactor.
+- **Job deadline.** `JOB_TIMEOUT_MINUTES` is a budget, not a hard kill. Per-command timeouts still apply.
+- **Orphan containers.** They are reaped on cancel, at job end and on shutdown. Nothing sweeps them at worker startup.
+- **Docker access.** Docker access is root-equivalent on Linux, so the worker host must be trusted and dedicated.
+
+## Limitations
+
+- **Public repositories only.** Private or missing repositories are rejected with a clear message, either by the GitHub
+  API pre-check or, if that check is unavailable, when the clone fails.
+- **Uneven maturity.** Node.js is the only ecosystem with a real-container repair test and a recorded public
+  repository run. Python, Rust, Go and Maven strategies are tested against the scripted sandbox only.
+- **Yarn and pnpm lockfiles.** Only npm lockfiles are regenerated. For Yarn and pnpm projects only `package.json` is
+  edited, and the npm security upgrade declines to run when such a lockfile is present.
+- **Offline build and test.** Tests that need the network, a database or other services fail in the sandbox,
+  because there are no service containers. Maven offline test runs can fail when Surefire providers were not fetched
+  during install.
+- **Stock images.** Images are not customised, so projects that need system libraries (for example OpenSSL headers
+  or `libpq`) cannot be fixed.
+- **Network-dependent install.** Install depends on the public registries being reachable. Unpublished packages and
+  registry outages are reported as suggestions, not fixed.
+- **Problems outside the code.** Expired test certificates, flaky timing-sensitive tests and dead third-party
+  services are reported, not repaired.
+- **Static rules.** They are pattern-based, not data-flow analysis, so no findings does not mean the code is safe.
+  Automatic security fixes are limited to same-major upgrades of direct npm dependencies and pinned Python
+  `requirements*.txt` entries.
+- **CI changes.** CI modernisation is checked statically; GitHub Actions is not executed.
+- **LLM repair.** It needs `LLM_API_KEY` and costs tokens. Its usefulness depends on the configured model, and the
+  reviewer is the same model with a different prompt. Neither call counts as verification.
+- **GitHub publishing.** It needs a GitHub App or OAuth App. Forking third-party repositories only works in OAuth App
+  mode or where the app is installed with the right permissions.
+- **Runtime probe.** It covers Node.js apps with a `start` script only, and sends unauthenticated GET requests.
+
+## Roadmap
+
+These items are planned. None of them is implemented yet.
+
+- Adapters for Gradle, .NET and Bun, which are currently detected only.
+- Real-repository regression runs for Python, Rust, Go and Maven, to match the Node.js coverage.
+- More deterministic strategies, including Yarn and pnpm lockfile regeneration.
+- Service containers for tests that need a database or network services.
+- Per-workspace reporting inside JS and Rust workspaces.
+- Runtime probes for Python, Go and Java applications.
+
+## Contributing
+
+There is no formal contribution guide yet. Issues and pull requests are welcome on
+[GitHub](https://github.com/hellcat-xyz/RepoRevive). Before opening a PR, run `npm run format:check`,
+`npm run typecheck`, `npm run lint` and `npm test`.
+
+The design specs and project conventions used to build RepoRevive are in [`.kiro/specs`](.kiro/specs) and
+[`.kiro/steering`](.kiro/steering). They cover the dependency direction, the strategy rules and the sandbox
+requirements.
 
 ## License
 
