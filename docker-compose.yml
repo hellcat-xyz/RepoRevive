@@ -7,7 +7,9 @@ services:
       POSTGRES_PASSWORD: reporevive
       POSTGRES_DB: reporevive
     ports:
-      - '127.0.0.1:55432:5432'
+      # Loopback only. Override the host port with REPOREVIVE_DB_PORT (in .env) if 55432 is taken; keep the port in
+      # DATABASE_URL in sync.
+      - '127.0.0.1:${REPOREVIVE_DB_PORT:-55432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -1,6 +1,6 @@
 {
   "name": "reporevive",
-  "version": "0.1.0",
+  "version": "1.0.0-kiroween",
   "private": true,
   "description": "Bring dead GitHub repositories back to life.",
   "type": "module",
@@ -24,6 +24,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "release:package": "node scripts/package-release.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {

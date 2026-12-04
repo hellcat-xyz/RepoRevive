@@ -13,6 +13,9 @@ containing exactly the verified changes.
 
 RepoRevive works on the repository you give it. It does not search GitHub for abandoned projects.
 
+**Kiroween 2026 judges:** follow [JUDGES.md](JUDGES.md) to install release `v1.0.0-kiroween` from scratch and run
+the controlled demonstration. It needs no API keys and no GitHub sign-in.
+
 ## Screenshots
 
 These screenshots show a real run of [`request/request`](https://github.com/request/request) at commit `3c0cddc` on a
@@ -233,7 +236,7 @@ the default `INSTALL_TIMEOUT_SECONDS=600`, so raise it for live demos.
 
 ### `demo/peer-conflict-app` (controlled fixture, full recovery)
 
-[`demo/peer-conflict-app`](demo/peer-conflict-app) is a small 2021-era project that pins `react@17.0.2` next to
+[`demo/peer-conflict-app`](demo/peer-conflict-app) is a small, intentionally broken fixture that pins `react@17.0.2` next to
 `react-dom@16.14.0`. The `react-dom` package declares a peer dependency on `react@^16.14.0`, so npm 7 and later
 refuse to install it. [`tests/integration/demo-fixture.test.ts`](tests/integration/demo-fixture.test.ts) runs the
 fixture through the real pipeline and the real Docker sandbox, and asserts that:
@@ -251,7 +254,9 @@ To run it, you need Docker, git, and network access so the sandbox can reach the
 npx cross-env REPOREVIVE_DOCKER_TESTS=1 vitest run tests/integration/demo-fixture.test.ts
 ```
 
-To show the fixture in the web UI, push the folder to a public repository you own and submit its URL.
+To show the fixture in the web UI, submit its public copy,
+[`hellcat-xyz/graveyard-greeter`](https://github.com/hellcat-xyz/graveyard-greeter). [JUDGES.md](JUDGES.md) lists the
+steps and the observed result.
 
 ## Architecture
 
@@ -351,7 +356,8 @@ npm run db:deploy               # apply migrations
 ```
 
 The default `DATABASE_URL` in `.env.example` matches the compose service. These credentials are local-development
-placeholders only. Next, start the web app and the worker in separate terminals:
+placeholders only. If port 55432 is taken, set `REPOREVIVE_DB_PORT` in `.env` and use the same port in `DATABASE_URL`.
+Next, start the web app and the worker in separate terminals:
 
 ```bash
 # Terminal 1: web UI and API on http://localhost:3000

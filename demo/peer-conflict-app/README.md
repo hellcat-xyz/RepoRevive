@@ -15,5 +15,6 @@ Expected RepoRevive outcome (checked by `tests/integration/demo-fixture.test.ts`
 | Verify   | install, build and test **pass** in the sandbox; fix labelled **verified (runtime)**  |
 | Report   | health `REVIVED`, coverage `full`, patch adds one file: `.npmrc`                      |
 
-The fixture is not a GitHub repository. To show it in the web UI, push this folder to a public repository you
-own and paste its URL (see the README section "Demonstration").
+The fixture is not a real abandoned project. Its public copy is
+[`hellcat-xyz/graveyard-greeter`](https://github.com/hellcat-xyz/graveyard-greeter); submit that URL in the web UI
+(see the RepoRevive `JUDGES.md`).
